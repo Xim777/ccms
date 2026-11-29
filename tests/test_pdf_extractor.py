@@ -19,7 +19,7 @@ def create_pdf(*page_texts: str) -> bytes:
 
 def test_extract_text_and_page_metadata():
     result = extract_pdf_text(create_pdf("Petition text", "Respondent: State of Tamil Nadu"))
-    assert "Petition text\\n\\nRespondent" in result.text
+    assert "Petition text\n\nRespondent" in result.text
     assert result.page_count == 2
     assert result.pages_with_text == 2
     assert result.needs_ocr is False
@@ -43,7 +43,7 @@ def test_ocr_fallback_populates_text_and_page_numbers(monkeypatch):
         return f"OCR page {page.number + 1}"
     monkeypatch.setattr(pdf_extractor, "_ocr_page", fake_ocr)
     result = extract_pdf_text(create_pdf("", ""))
-    assert result.text == "OCR page 1\\n\\nOCR page 2"
+    assert result.text == "OCR page 1\n\nOCR page 2"
     assert result.pages_with_text == 2
     assert result.needs_ocr is False
     assert result.ocr_used is True
@@ -79,8 +79,8 @@ def test_invalid_pdf_bytes_raise_domain_error():
 
 def test_respondent_heading_produces_page_cited_evidence():
     result = extract_pdf_text(create_pdf(
-        "IN THE HIGH COURT\\nPetition details",
-        "RESPONDENTS:\\n1. State of Tamil Nadu\\n2. The District Collector, Chennai\\nPrayer follows",
+        "IN THE HIGH COURT\nPetition details",
+        "RESPONDENTS:\n1. State of Tamil Nadu\n2. The District Collector, Chennai\nPrayer follows",
     ))
     evidence = extract_respondent_evidence(result.pages)
     assert evidence
