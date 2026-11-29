@@ -13,14 +13,15 @@
 - [x] Add basic automated tests
 **Exit:** satisfied; baseline tests passed and user confirmed M0 complete.
 
-## M1 — Dataset reconnaissance — IMPLEMENTED; awaiting local script confirmation
+## M1 — Dataset reconnaissance — COMPLETE
 - [x] Read dataset README and validate CSV schemas
 - [x] Confirm all 1,500 label rows map to PDFs
 - [x] Analyse party and department distributions
 - [x] Inspect representative PDFs (text-based vs scanned, length, respondent section)
 - [x] Record label/data quality findings
 - [x] Add reproducible audit script and findings report
-**Exit:** report and script are committed on `milestone-1-dataset-audit`. Run the script locally and confirm its output before merge.
+- [x] User ran the audit locally; PDF mapping/extraction checks passed
+**Exit:** satisfied. User ran the script locally; it completed with the expected data-quality findings.
 
 ## M2 — PDF ingestion and evidence extraction
 - [ ] Accept PDF uploads and validate file type/size
