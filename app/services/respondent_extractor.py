@@ -9,16 +9,16 @@ from typing import List
 from app.services.pdf_extractor import PageText
 
 
-# Match section labels only, not sentences that merely mention a respondent.
+# A heading is a standalone section label, optionally numbered.
 RESPONDENT_HEADING = re.compile(
-    r"^\\s*(?:(?:\\d+[.)]\\s*)?)"
-    r"(?:respondents?|opposite\\s+part(?:y|ies)|arrayed\\s+as\\s+respondents?)"
-    r"(?:\\s*(?:no\\.?\\s*\\d+|\\d+\\s*(?:to|-)\\s*\\d+))?"
-    r"\\s*[:.\\-–]?\\s*$",
+    r"^\s*(?:(?:\d+[.)]\s*)?)"
+    r"(?:respondents?|opposite\s+part(?:y|ies)|arrayed\s+as\s+respondents?)"
+    r"(?:\s*(?:no\.?\s*\d+|\d+\s*(?:to|-)\s*\d+))?"
+    r"\s*[:.\-–]?\s*$",
     re.IGNORECASE,
 )
 RESPONDENT_ROLE = re.compile(
-    r"\\b(respondent\\s*(?:no\\.?\\s*)?\\d*|r\\s*\\d+|the\\s+respondent)\\b",
+    r"\b(respondent\s*(?:no\.?\s*)?\d*|r\s*\d+|the\s+respondent)\b",
     re.IGNORECASE,
 )
 
@@ -38,9 +38,7 @@ def extract_respondent_evidence(pages: List[PageText], max_spans: int = 8) -> Li
     for page in pages:
         lines = [line.strip() for line in page.text.splitlines() if line.strip()]
         for index, line in enumerate(lines):
-            if RESPONDENT_HEADING.search(line):
-                # Capture the heading and a short following window; avoid dumping
-                # an entire page into the evidence field.
+            if RESPONDENT_HEADING.fullmatch(line):
                 snippet = " | ".join(lines[index : min(index + 4, len(lines))])
                 key = (page.page_number, snippet.casefold())
                 if key not in seen:
