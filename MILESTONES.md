@@ -23,13 +23,14 @@
 - [x] User ran the audit locally; PDF mapping/extraction checks passed
 **Exit:** satisfied. User ran the script locally; it completed with the expected data-quality findings.
 
-## M2 — PDF ingestion and evidence extraction
-- [ ] Accept PDF uploads and validate file type/size
-- [ ] Extract text locally with PyMuPDF
-- [ ] Detect low-text/scanned documents and mark OCR-needed
-- [ ] Identify respondent/evidence text spans using a simple first-pass method
-- [ ] Add tests using synthetic/sample PDFs
-**Exit:** extraction component works independently and through the web/API flow.
+## M2 — PDF ingestion and evidence extraction — IMPLEMENTED; LOCAL VERIFICATION PENDING
+- [x] Accept PDF uploads and validate file type/size (20 MB cap)
+- [x] Extract text locally with PyMuPDF, preserving page boundaries
+- [x] Detect low-text/scanned documents and mark OCR-needed
+- [x] Identify respondent/evidence text spans using a conservative first-pass heuristic
+- [x] Add tests using synthetic PDFs and API requests
+- [ ] User runs the test suite and reviews the branch
+**Exit:** extraction component works independently and through the web/API flow; pending user local verification.
 
 ## M3 — Party classification baseline
 - [ ] Build a simple baseline from labelled training data
