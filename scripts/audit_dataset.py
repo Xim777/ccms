@@ -74,6 +74,11 @@ def main() -> int:
         ].value_counts().to_string()
     )
 
+    print("State department label distribution (including null/legacy labels):")
+    print(state["department"].value_counts(dropna=False).to_string())
+    print("Court distribution:")
+    print(labels["court"].value_counts(dropna=False).to_string())
+
     page_counts: Counter[int] = Counter()
     text_lengths: list[int] = []
     empty_text = 0
