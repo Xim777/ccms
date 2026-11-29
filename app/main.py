@@ -3,6 +3,7 @@ from fastapi.responses import HTMLResponse
 from app.services.pdf_extractor import PDFExtractionError, extract_pdf_text
 from app.services.respondent_extractor import extract_respondent_evidence
 from app.services.party_classifier import PartyModelUnavailable, predict_party
+from app.services.department_classifier import DepartmentModelUnavailable, predict_department
 
 app = FastAPI(title="CCMS Case Classifier", version="0.3.0")
 
@@ -88,7 +89,7 @@ async def inspect_pdf(file: UploadFile = File(...)):
 
 @app.post("/api/classify")
 async def classify(file: UploadFile = File(...)):
-    """M3 interim response: party model is live; department routing follows in M4."""
+    """Classify party and, for State cases, route to a canonical department."""
     data = await read_pdf(file)
     extraction, evidence_items = inspect_bytes(data)
     if extraction.needs_ocr:
@@ -99,15 +100,27 @@ async def classify(file: UploadFile = File(...)):
     except PartyModelUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+    department = None
+    confidence = prediction["confidence"]
+    reason = "Party classification completed; confidence/review calibration is pending M5."
+    if prediction["party"] == "State":
+        try:
+            department_prediction = predict_department(extraction.text)
+        except DepartmentModelUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        department = department_prediction["department"]
+        confidence = min(confidence, department_prediction["confidence"])
+        reason = "State department routed to a canonical department; confidence/review calibration is pending M5."
+
     evidence = " ".join(
         f"Page {item.page}: {item.text}" for item in evidence_items
     ) or "No respondent-section evidence was detected; prediction used extracted petition text."
 
     return {
         "party": prediction["party"],
-        "department": None,
-        "confidence": prediction["confidence"],
+        "department": department,
+        "confidence": confidence,
         "needs_review": True,
         "evidence": evidence,
-        "reason": "M3 party prediction is available; department routing and review calibration are pending M4/M5.",
+        "reason": reason,
     }
