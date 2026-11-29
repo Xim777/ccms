@@ -49,9 +49,12 @@
 - [ ] Submit the deployed URL, repository and Loom link; keep the deployment available through 4 Dec 2026.
 **Implementation merge gate:** deployment configuration and trained artifacts are present, and the user has verified a successful live classification. Remaining checklist items are final submission/verification tasks and are not represented as completed.
 
-## M8 — Final refinement (only after M0–M7)
-- [ ] Review deferred issues; improve extraction/OCR, respondent identification, classification and calibration only where evidence supports it.
-- [ ] Run regression tests and document limitations/human safeguards.
+## M8 — OCR fallback — IMPLEMENTED; LOCAL VERIFICATION PENDING
+- [x] Add local Tesseract OCR fallback for scanned/low-text PDFs while retaining native PyMuPDF extraction for normal documents.
+- [x] Preserve page numbers and expose OCR diagnostics; OCR failures remain reviewable.
+- [x] Add Docker deployment image with Tesseract and English language data for Render.
+- [x] Add extraction regression tests for native text, OCR fallback and unavailable OCR.
+- [ ] User pulls branch, runs `make check`, and tests a scanned synthetic PDF before merge.
 
 ## Deferred improvement log
 Record non-blocking issues here. Do not interrupt integration milestones unless a defect blocks the required pipeline.

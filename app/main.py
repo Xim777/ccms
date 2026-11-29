@@ -6,7 +6,7 @@ from app.services.party_classifier import PartyModelUnavailable, predict_party
 from app.services.department_classifier import DepartmentModelUnavailable, predict_department
 from app.services.review_policy import decide_review
 
-app = FastAPI(title="CCMS Case Classifier", version="0.4.0")
+app = FastAPI(title="CCMS Case Classifier", version="0.5.0")
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
@@ -220,6 +220,9 @@ async def inspect_api(file: UploadFile = File(...)):
         "page_count": result.page_count,
         "pages_with_text": result.pages_with_text,
         "needs_ocr": result.needs_ocr,
+        "ocr_used": result.ocr_used,
+        "ocr_pages": result.ocr_pages or [],
+        "ocr_error": result.ocr_error,
         "text": result.text,
         "respondent_evidence": [
             {"page": item.page, "text": item.text, "kind": item.kind}
@@ -234,7 +237,7 @@ async def inspect_pdf(file: UploadFile = File(...)):
     result, evidence = inspect_bytes(data)
     safe_text = (result.text[:8000].replace("&", "&amp;")
                   .replace("<", "&lt;").replace(">", "&gt;"))
-    state = "OCR likely required" if result.needs_ocr else "Text extracted"
+    state = ("OCR completed" if result.ocr_used else "OCR could not run" if result.ocr_error else "OCR likely required" if result.needs_ocr else "Native text extracted")
     evidence_html = "".join(
         f"<li>Page {item.page}: {item.text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')}</li>"
         for item in evidence
@@ -243,6 +246,7 @@ async def inspect_pdf(file: UploadFile = File(...)):
     <title>PDF inspection</title></head><body style="font-family:system-ui;max-width:900px;margin:40px auto;padding:0 16px">
     <h1>PDF extraction result</h1><p><b>Status:</b> {state}</p>
     <p>Pages: {result.page_count}; pages containing text: {result.pages_with_text}</p>
+    <p>OCR pages: {", ".join(map(str, result.ocr_pages or [])) or "None"}</p>
     <h2>Respondent evidence (heuristic)</h2><ul>{evidence_html}</ul>
     <h2>Extracted text</h2><pre style="white-space:pre-wrap;border:1px solid #ddd;padding:16px">{safe_text}</pre>
     <a href="/">Back</a></body></html>"""
@@ -254,7 +258,8 @@ async def classify(file: UploadFile = File(...)):
     data = await read_pdf(file)
     extraction, evidence_items = inspect_bytes(data)
     if extraction.needs_ocr:
-        raise HTTPException(status_code=422, detail="PDF text is unavailable or incomplete; OCR is not implemented yet.")
+        detail = extraction.ocr_error or "OCR was attempted but did not recover enough text. Please review the PDF manually."
+        raise HTTPException(status_code=422, detail=detail)
 
     try:
         prediction = predict_party(extraction.text)
@@ -283,11 +288,14 @@ async def classify(file: UploadFile = File(...)):
         respondent_evidence_found=bool(evidence_items),
     )
 
+    review_reason = review.reason
+    if extraction.ocr_used:
+        review_reason = f"{review_reason} OCR was used; verify the extracted text against the original PDF."
     return {
         "party": prediction["party"],
         "department": department,
         "confidence": confidence,
-        "needs_review": review.needs_review,
+        "needs_review": review.needs_review or extraction.ocr_used,
         "evidence": evidence,
-        "reason": review.reason,
+        "reason": review_reason,
     }

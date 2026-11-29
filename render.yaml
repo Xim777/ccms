@@ -1,11 +1,11 @@
 services:
   - type: web
     name: ccms-petition-classifier
-    runtime: python
+    runtime: docker
     region: singapore
     plan: free
-    branch: milestone-7-deployment-submission
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /health
     autoDeploy: true
