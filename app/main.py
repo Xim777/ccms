@@ -4,6 +4,7 @@ from app.services.pdf_extractor import PDFExtractionError, extract_pdf_text
 from app.services.respondent_extractor import extract_respondent_evidence
 from app.services.party_classifier import PartyModelUnavailable, predict_party
 from app.services.department_classifier import DepartmentModelUnavailable, predict_department
+from app.services.review_policy import decide_review
 
 app = FastAPI(title="CCMS Case Classifier", version="0.3.0")
 
@@ -101,26 +102,32 @@ async def classify(file: UploadFile = File(...)):
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     department = None
+    department_confidence = None
     confidence = prediction["confidence"]
-    reason = "Party classification completed; confidence/review calibration is pending M5."
     if prediction["party"] == "State":
         try:
             department_prediction = predict_department(extraction.text)
         except DepartmentModelUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         department = department_prediction["department"]
-        confidence = min(confidence, department_prediction["confidence"])
-        reason = "State department routed to a canonical department; confidence/review calibration is pending M5."
+        department_confidence = department_prediction["confidence"]
+        confidence = min(confidence, department_confidence)
 
     evidence = " ".join(
         f"Page {item.page}: {item.text}" for item in evidence_items
-    ) or "No respondent-section evidence was detected; prediction used extracted petition text."
+    ) or "No respondent-section evidence was detected by the respondent-section heuristic; classification used extracted petition text."
+    review = decide_review(
+        party_confidence=prediction["confidence"],
+        department_confidence=department_confidence,
+        is_state=prediction["party"] == "State",
+        respondent_evidence_found=bool(evidence_items),
+    )
 
     return {
         "party": prediction["party"],
         "department": department,
         "confidence": confidence,
-        "needs_review": True,
+        "needs_review": review.needs_review,
         "evidence": evidence,
-        "reason": reason,
+        "reason": review.reason,
     }

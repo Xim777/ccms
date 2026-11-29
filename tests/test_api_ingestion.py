@@ -75,8 +75,9 @@ def test_classify_returns_state_party_and_department_prediction(monkeypatch):
     assert body["party"] == "State"
     assert body["department"] == "Finance"
     assert body["confidence"] == 0.82
-    assert body["needs_review"] is True
+    assert body["needs_review"] is False
     assert "Page 1:" in body["evidence"]
+    assert "officer must still verify" in body["reason"]
 
 
 @pytest.mark.parametrize("party", ["Central", "Private"])
@@ -89,11 +90,46 @@ def test_classify_does_not_predict_department_for_non_state(monkeypatch, party):
     monkeypatch.setattr(main, "predict_department", department_must_not_run)
     response = client.post(
         "/api/classify",
-        files={"file": ("petition.pdf", make_pdf("Respondents: Union of India"), "application/pdf")},
+        files={"file": ("petition.pdf", make_pdf("Respondents:\nUnion of India"), "application/pdf")},
     )
     assert response.status_code == 200
     body = response.json()
     assert body["party"] == party
     assert body["department"] is None
     assert body["confidence"] == 0.93
+    assert body["needs_review"] is False
+
+
+
+def test_classify_flags_low_scores_and_missing_respondent_evidence(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "predict_party", lambda text: {"party": "State", "confidence": 0.55})
+    monkeypatch.setattr(main, "predict_department", lambda text: {"department": "Finance", "confidence": 0.50})
+    response = client.post(
+        "/api/classify",
+        files={"file": ("petition.pdf", make_pdf("Ordinary petition body with no party section."), "application/pdf")},
+    )
+    assert response.status_code == 200
+    body = response.json()
     assert body["needs_review"] is True
+    assert body["department"] == "Finance"
+    assert body["confidence"] == 0.50
+    assert "party score" in body["reason"]
+    assert "department score" in body["reason"]
+    assert "respondent-section evidence" in body["reason"]
+
+
+def test_classify_response_has_required_contract_fields(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "predict_party", lambda text: {"party": "Private", "confidence": 0.88})
+    response = client.post(
+        "/api/classify",
+        files={"file": ("petition.pdf", make_pdf("Respondents: private party"), "application/pdf")},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"party", "department", "confidence", "needs_review", "evidence", "reason"}
+    assert body["department"] is None
+    assert 0.0 <= body["confidence"] <= 1.0
