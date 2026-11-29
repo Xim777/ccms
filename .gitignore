@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Local dataset and generated artifacts
+data/
+artifacts/
+models/
+reports/generated/
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
