@@ -288,13 +288,16 @@ async def classify(file: UploadFile = File(...)):
         respondent_evidence_found=bool(evidence_items),
     )
 
+    review_reason = review.reason
+    if extraction.ocr_used:
+        review_reason = f"{review_reason} OCR was used; verify the extracted text against the original PDF."
     return {
         "party": prediction["party"],
         "department": department,
         "confidence": confidence,
-        "needs_review": review.needs_review,
+        "needs_review": review.needs_review or extraction.ocr_used,
         "evidence": evidence,
-        "reason": review.reason,
+        "reason": review_reason,
         "ocr_used": extraction.ocr_used,
         "ocr_pages": extraction.ocr_pages or [],
     }
