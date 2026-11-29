@@ -9,25 +9,25 @@ from typing import List
 from app.services.pdf_extractor import PageText
 
 
-RESPONDENT_WORD = re.compile(r"\\brespondents?\\b", re.IGNORECASE)
+RESPONDENT_WORD = re.compile(r"\brespondents?\b", re.IGNORECASE)
 RESPONDENT_ROLE = re.compile(
-    r"\\b(respondent\\s*(?:no\\.?\\s*)?\\d*|r\\s*\\d+|the\\s+respondent)\\b",
+    r"\b(respondent\s*(?:no\.?\s*)?\d*|r\s*\d+|the\s+respondent)\b",
     re.IGNORECASE,
 )
 RESPONDENT_HEADING = re.compile(
-    r"^\\s*(?:(?:\\d+[.)]\\s*)?)respondents?\\s*[:.\\-–]?\\s*$",
+    r"^\s*(?:(?:\d+[.)]\s*)?)respondents?\s*[:.\-–]?\s*$",
     re.IGNORECASE,
 )
 PARTY_BOUNDARY = re.compile(
-    r"\\b(?:petitioner|appellant|plaintiff|applicant)\\b|"
-    r"^\\s*-?\\s*vs?\\.?\\s*-?\\s*$",
+    r"\b(?:petitioner|appellant|plaintiff|applicant)\b|"
+    r"^\s*-?\s*vs?\.?\s*-?\s*$",
     re.IGNORECASE,
 )
 SECTION_END = re.compile(
-    r"\\b(?:prayer|grounds|affidavit|writ petition filed|petition filed)\\b",
+    r"\b(?:prayer|grounds|affidavit|writ petition filed|petition filed)\b",
     re.IGNORECASE,
 )
-VS_MARKER = re.compile(r"^\\s*-?\\s*vs?\\.?\\s*-?\\s*$", re.IGNORECASE)
+VS_MARKER = re.compile(r"^\s*-?\s*vs?\.?\s*-?\s*$", re.IGNORECASE)
 
 
 @dataclass
@@ -39,18 +39,18 @@ class EvidenceSpan:
 
 def _normalize_caption(text: str) -> str:
     """Remove layout-only separators while preserving extracted words."""
-    parts = [part.strip() for part in re.split(r"\\s*\\|\\s*", text) if part.strip()]
+    parts = [part.strip() for part in re.split(r"\s*\|\s*", text) if part.strip()]
     for index, part in enumerate(parts):
         if VS_MARKER.fullmatch(part):
             parts = parts[index + 1 :]
             break
         # OCR sometimes joins the Vs marker with surrounding caption text.
-        if re.search(r"-\\s*vs?\\.?\\s*-", part, re.IGNORECASE):
-            before, after = re.split(r"-\\s*vs?\\.?\\s*-", part, maxsplit=1, flags=re.IGNORECASE)
+        if re.search(r"-\s*vs?\.?\s*-", part, re.IGNORECASE):
+            before, after = re.split(r"-\s*vs?\.?\s*-", part, maxsplit=1, flags=re.IGNORECASE)
             parts = ([after.strip()] if after.strip() else []) + parts[index + 1 :]
             break
     normalized = " ".join(parts)
-    normalized = re.sub(r"\\s+", " ", normalized)
+    normalized = re.sub(r"\s+", " ", normalized)
     normalized = normalized.strip(" |")
     return normalized
 
@@ -90,7 +90,7 @@ def extract_respondent_evidence(
                 snippet = _caption_context(lines, index)
                 kind = "respondent_caption"
             elif RESPONDENT_ROLE.search(line):
-                snippet = re.sub(r"\\s+", " ", line).strip()[:1200]
+                snippet = re.sub(r"\s+", " ", line).strip()[:1200]
                 kind = "respondent_mention"
             else:
                 continue
