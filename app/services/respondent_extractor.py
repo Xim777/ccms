@@ -14,9 +14,17 @@ RESPONDENT_ROLE = re.compile(
     r"\b(respondent\s*(?:no\.?\s*)?\d*|r\s*\d+|the\s+respondent)\b",
     re.IGNORECASE,
 )
+RESPONDENT_HEADING = re.compile(
+    r"^\s*(?:(?:\d+[.)]\s*)?)respondents?\s*[:.\-–]?\s*$",
+    re.IGNORECASE,
+)
 PARTY_BOUNDARY = re.compile(
     r"\b(?:petitioner|appellant|plaintiff|applicant)\b|"
     r"^\s*-?\s*vs?\.?\s*-?\s*$",
+    re.IGNORECASE,
+)
+SECTION_END = re.compile(
+    r"\b(?:prayer|grounds|affidavit|writ petition filed|petition filed)\b",
     re.IGNORECASE,
 )
 
@@ -29,23 +37,22 @@ class EvidenceSpan:
 
 
 def _caption_context(lines: List[str], index: int) -> str:
-    """Capture a caption's respondent line and nearby party-list lines."""
-    line = lines[index]
-    # Caption-style documents often put the party name and role on one line:
-    # "The Secretary to Government ... ... Respondents".
-    if RESPONDENT_WORD.search(line) and ("..." in line or "… " in line):
-        start = max(0, index - 3)
-        return " | ".join(lines[start : index + 1])
+    """Capture a caption's party names around an inline respondent marker."""
+    start = max(0, index - 3)
+    return " | ".join(lines[start : index + 1])
 
-    # In a multi-line caption, respondent names sit between the Vs separator
-    # and the trailing "... Respondents" marker. Include that block.
-    start = index
-    for cursor in range(index - 1, max(-1, index - 10), -1):
-        if PARTY_BOUNDARY.search(lines[cursor]):
-            start = cursor
+
+def _respondent_section(lines: List[str], index: int, max_lines: int = 6) -> str:
+    """Capture a heading plus following respondent entries, stopping at section text."""
+    collected = [lines[index]]
+    for line in lines[index + 1 : index + max_lines]:
+        if SECTION_END.search(line):
             break
-        start = cursor
-    return " | ".join(lines[start : min(index + 1, start + 12)])
+        # A fresh named section or another major caption boundary ends the list.
+        if PARTY_BOUNDARY.search(line):
+            break
+        collected.append(line)
+    return " | ".join(collected)
 
 
 def extract_respondent_evidence(
@@ -58,9 +65,12 @@ def extract_respondent_evidence(
     for page in pages:
         lines = [line.strip() for line in page.text.splitlines() if line.strip()]
         for index, line in enumerate(lines):
-            if RESPONDENT_WORD.search(line):
-                # Prefer the caption/list where the role label is used. This
-                # catches inline captions and trailing "... Respondents" labels.
+            if RESPONDENT_HEADING.fullmatch(line):
+                snippet = _respondent_section(lines, index)
+                kind = "respondent_section"
+            elif RESPONDENT_WORD.search(line) and (
+                "..." in line or "…" in line
+            ):
                 snippet = _caption_context(lines, index)
                 kind = "respondent_caption"
             elif RESPONDENT_ROLE.search(line):
