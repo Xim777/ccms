@@ -90,7 +90,7 @@ def test_classify_does_not_predict_department_for_non_state(monkeypatch, party):
     monkeypatch.setattr(main, "predict_department", department_must_not_run)
     response = client.post(
         "/api/classify",
-        files={"file": ("petition.pdf", make_pdf("Respondents: Union of India"), "application/pdf")},
+        files={"file": ("petition.pdf", make_pdf("Respondents:\\nUnion of India"), "application/pdf")},
     )
     assert response.status_code == 200
     body = response.json()
