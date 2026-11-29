@@ -44,7 +44,10 @@ def home():
     dt { font-weight: 650; } dd { margin: 0; overflow-wrap: anywhere; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f8fb; padding: 14px; border-radius: 8px; }
     .api { overflow-wrap: anywhere; }
-    .evidence-list { display: grid; gap: 12px; }\n    .evidence-item { border: 1px solid #dce2ec; border-left: 4px solid #496b9c; border-radius: 8px; padding: 12px 14px; background: #fbfcfe; }\n    .evidence-page { font-weight: 700; margin: 0 0 7px; color: #243c5e; }\n    .evidence-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+    .evidence-list { display: grid; gap: 12px; }
+    .evidence-item { border: 1px solid #dce2ec; border-left: 4px solid #496b9c; border-radius: 8px; padding: 12px 14px; background: #fbfcfe; }
+    .evidence-page { font-weight: 700; margin: 0 0 7px; color: #243c5e; }
+    .evidence-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
     @media (max-width: 560px) { body { margin-top: 18px; } dl { grid-template-columns: 1fr; gap: 5px; } dd { margin-bottom: 12px; } }
   </style>
 </head>
