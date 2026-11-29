@@ -2,8 +2,9 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
 from app.services.pdf_extractor import PDFExtractionError, extract_pdf_text
 from app.services.respondent_extractor import extract_respondent_evidence
+from app.services.party_classifier import PartyModelUnavailable, predict_party
 
-app = FastAPI(title="CCMS Case Classifier", version="0.2.0")
+app = FastAPI(title="CCMS Case Classifier", version="0.3.0")
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
@@ -87,9 +88,26 @@ async def inspect_pdf(file: UploadFile = File(...)):
 
 @app.post("/api/classify")
 async def classify(file: UploadFile = File(...)):
-    """Classification is intentionally deferred to the party-model milestone."""
+    """M3 interim response: party model is live; department routing follows in M4."""
     data = await read_pdf(file)
-    extraction, _ = inspect_bytes(data)
+    extraction, evidence_items = inspect_bytes(data)
     if extraction.needs_ocr:
         raise HTTPException(status_code=422, detail="PDF text is unavailable or incomplete; OCR is not implemented yet.")
-    raise HTTPException(status_code=501, detail="PDF ingestion works; classification is not implemented yet.")
+
+    try:
+        prediction = predict_party(extraction.text)
+    except PartyModelUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    evidence = " ".join(
+        f"Page {item.page}: {item.text}" for item in evidence_items
+    ) or "No respondent-section evidence was detected; prediction used extracted petition text."
+
+    return {
+        "party": prediction["party"],
+        "department": None,
+        "confidence": prediction["confidence"],
+        "needs_review": True,
+        "evidence": evidence,
+        "reason": "M3 party prediction is available; department routing and review calibration are pending M4/M5.",
+    }
