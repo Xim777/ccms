@@ -3,7 +3,7 @@
 Prototype for classifying synthetic Madras High Court petition PDFs and routing State cases to a Tamil Nadu Government department.
 
 ## Current status
-**M0–M6 are integrated into `main`. M7 deployment is implemented and live on `milestone-7-deployment-submission`; final Loom/submission checks remain pending.**
+**M0–M7 are integrated; M8 OCR fallback is implemented on `milestone-8-ocr` and awaits local verification.**
 
 Live prototype: https://ccms-d8j5.onrender.com
 
@@ -12,12 +12,12 @@ Live prototype: https://ccms-d8j5.onrender.com
 2. Create the environment and install dependencies: `make setup`.
 3. Start the app: `make run`.
 4. Open `http://127.0.0.1:8000`; API docs: `http://127.0.0.1:8000/docs`.
-5. Run tests: `make check`.
+5. Install Tesseract locally (`brew install tesseract` on macOS; `sudo apt-get install tesseract-ocr tesseract-ocr-eng` on Debian/Ubuntu).\n6. Run tests: `make check`.
 
 ## Officer workflow
 Upload a synthetic petition PDF from the home page and choose **Classify PDF**. The result includes the party, State department (when applicable), confidence score, human-review flag, extracted respondent evidence and review reason. The page warns that the model is decision support and not a legal determination.
 
-Confidence is a model score, not a calibrated probability. Respondent evidence is extracted using a heuristic; classification uses the full extracted petition text. Scanned or unsupported PDFs may require OCR, which is not implemented.
+Confidence is a model score, not a calibrated probability. Respondent evidence is extracted using a heuristic; classification uses the full extracted petition text. Scanned or low-text PDFs trigger local Tesseract OCR automatically. OCR diagnostics are exposed through `/api/inspect`.
 
 ## Dataset and model training
 Keep the supplied case-study ZIP and extracted data outside Git. Extract it to
