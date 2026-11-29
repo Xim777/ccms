@@ -21,3 +21,9 @@ reports/generated/
 .DS_Store
 .vscode/
 .idea/
+
+# Permit the two trained synthetic-data model artifacts to be committed for hosting
+!artifacts/
+artifacts/*
+!artifacts/party_classifier.joblib
+!artifacts/department_classifier.joblib
