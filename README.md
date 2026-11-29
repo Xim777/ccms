@@ -3,7 +3,7 @@
 Prototype for classifying synthetic Madras High Court petition PDFs and routing State cases to a Tamil Nadu Government department.
 
 ## Current status
-**M0 and M1 complete and merged. M2 PDF ingestion/evidence extraction is implemented on `milestone-2-pdf-ingestion`; run the tests locally before merging.**
+**M0–M2 merged. M3 party-classification baseline is under development on `milestone-3-party-classifier`.**
 
 ## Run locally
 1. Pull the current milestone branch (see [branch workflow](docs/branch-workflow.md)).
@@ -27,6 +27,16 @@ Read [M1 findings](docs/m1-dataset-audit.md). The audit script is read-only. Do 
 - Upload limit is 20 MB. Text extraction is local using PyMuPDF.
 - Respondent snippets are heuristic evidence only, not a legal conclusion or classification.
 - `POST /api/classify` remains a placeholder until the party/department milestones are complete.
+
+## M3 party baseline
+
+Train the local party model after extracting the dataset outside Git:
+
+```bash
+python scripts/train_party_classifier.py data/ccms-ai-case-study
+```
+
+This writes `artifacts/party_classifier.joblib` and `artifacts/m3-party-evaluation.json` locally (both are ignored by Git). The model uses extracted petition text only; filename, court, department, annotator and date fields are excluded. Validation groups similar text templates before splitting. The `/api/classify` endpoint now returns the M3 party prediction, while department is temporarily null and `needs_review` remains true until M4/M5.
 
 ## Required final API
 `POST /api/classify` with multipart form field `file` containing a PDF. The final response must follow the assignment's JSON contract.

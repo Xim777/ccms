@@ -23,21 +23,26 @@
 - [x] User ran the audit locally; PDF mapping/extraction checks passed
 **Exit:** satisfied. User ran the script locally; it completed with the expected data-quality findings.
 
-## M2 — PDF ingestion and evidence extraction — IMPLEMENTED; LOCAL VERIFICATION PENDING
+## M2 — PDF ingestion and evidence extraction — COMPLETE
 - [x] Accept PDF uploads and validate file type/size (20 MB cap)
 - [x] Extract text locally with PyMuPDF, preserving page boundaries
 - [x] Detect low-text/scanned documents and mark OCR-needed
 - [x] Identify respondent/evidence text spans using a conservative first-pass heuristic
 - [x] Add tests using synthetic PDFs and API requests
-- [ ] User runs the test suite and reviews the branch
-**Exit:** extraction component works independently and through the web/API flow; pending user local verification.
+- [x] User ran `make check`; all tests passed
+- [x] PR #2 merged into main
+**Exit:** extraction component works independently and through the web/API flow.
 
-## M3 — Party classification baseline
-- [ ] Build a simple baseline from labelled training data
-- [ ] Split train/validation without leakage
-- [ ] Return State/Central/Private
-- [ ] Record metrics and failure examples
-**Exit:** classifier runs end-to-end; baseline limitations are documented.
+## M3 — Party classification baseline — IN PROGRESS
+- [x] Add TF-IDF + balanced Logistic Regression training pipeline
+- [x] Add text-similarity grouping and group-held-out validation split
+- [x] Exclude filename and label metadata from model features
+- [x] Add model loading/prediction component with probability output
+- [x] Connect party prediction to `/api/classify` (interim M3 response)
+- [x] Add API integration test and training/evaluation report output
+- [ ] User runs `make check` and trains the model locally
+- [ ] Review group split, metrics, confusion matrix and errors before merge
+**Exit:** local training succeeds; metrics/failure examples reviewed; classifier runs through PDF upload and API; limitations documented.
 
 ## M4 — State department routing
 - [ ] Load authoritative department names from departments.csv
