@@ -43,7 +43,8 @@ def home():
     dl { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 12px; }
     dt { font-weight: 650; } dd { margin: 0; overflow-wrap: anywhere; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f8fb; padding: 14px; border-radius: 8px; }
-    .api { overflow-wrap: anywhere; }\n    .evidence-list { display: grid; gap: 12px; }\n    .evidence-item { border: 1px solid #dce2ec; border-left: 4px solid #496b9c; border-radius: 8px; padding: 12px 14px; background: #fbfcfe; }\n    .evidence-page { font-weight: 700; margin: 0 0 7px; color: #243c5e; }\n    .evidence-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+    .api { overflow-wrap: anywhere; }
+    .evidence-list { display: grid; gap: 12px; }\n    .evidence-item { border: 1px solid #dce2ec; border-left: 4px solid #496b9c; border-radius: 8px; padding: 12px 14px; background: #fbfcfe; }\n    .evidence-page { font-weight: 700; margin: 0 0 7px; color: #243c5e; }\n    .evidence-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
     @media (max-width: 560px) { body { margin-top: 18px; } dl { grid-template-columns: 1fr; gap: 5px; } dd { margin-bottom: 12px; } }
   </style>
 </head>
@@ -93,9 +94,15 @@ def home():
   const renderEvidence = (raw) => {
     const container = document.getElementById('evidence');
     container.replaceChildren();
-    const entries = String(raw || '').split(/\\n(?=Page \\d+:)/).map((entry) => {
-      const match = entry.match(/^Page (\\d+):\\s*([\\s\\S]*)$/);
-      return match ? { page: match[1], text: match[2] } : { page: null, text: entry };
+    const chunks = String(raw || '').split(String.fromCharCode(10) + 'Page ');
+    const entries = chunks.map((chunk, index) => {
+      const value = index === 0 ? chunk : 'Page ' + chunk;
+      const separator = value.indexOf(':');
+      if (separator > 0 && value.slice(0, separator).startsWith('Page ')) {
+        const page = value.slice(5, separator).trim();
+        if (/^[0-9]+$/.test(page)) return { page, text: value.slice(separator + 1).trim() };
+      }
+      return { page: null, text: value.trim() };
     }).filter((entry) => entry.text.trim());
     if (!entries.length) entries.push({ page: null, text: 'No respondent evidence was returned.' });
     entries.forEach((entry) => {
@@ -263,7 +270,7 @@ async def classify(file: UploadFile = File(...)):
         department_confidence = department_prediction["confidence"]
         confidence = min(confidence, department_confidence)
 
-    evidence = "\\n".join(
+    evidence = "\n".join(
         f"Page {item.page}: {item.text}" for item in evidence_items
     ) or "No respondent-section evidence was detected by the respondent-section heuristic; classification used extracted petition text."
     review = decide_review(
