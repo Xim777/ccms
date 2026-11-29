@@ -19,7 +19,7 @@ def make_pdf(text="Petition text"):
 def test_api_inspect_returns_extraction_and_evidence():
     response = client.post(
         "/api/inspect",
-        files={"file": ("petition.pdf", make_pdf("Respondents:\\nState of Tamil Nadu"), "application/pdf")},
+        files={"file": ("petition.pdf", make_pdf("Respondents:\nState of Tamil Nadu"), "application/pdf")},
     )
     assert response.status_code == 200
     body = response.json()
