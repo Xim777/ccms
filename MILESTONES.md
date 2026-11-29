@@ -46,16 +46,27 @@
 - [x] PR #3 merged into main
 **Exit:** satisfied. Validation accuracy 95.41%, macro F1 0.94 on synthetic held-out data; limitations documented.
 
-## M4 — State department routing — IN PROGRESS
-- [ ] Locate and inspect the supplied authoritative `departments.csv` and its schema
-- [ ] Audit department labels for State cases, including missing and legacy/noncanonical names
-- [ ] Define a reproducible label-normalization/mapping strategy without inventing canonical names
-- [ ] Build department prediction for State cases
-- [ ] Ensure exact canonical department-name output
-- [ ] Return null department for Central/Private
-- [ ] Record department-level metrics, class support and weak classes
-- [ ] Integrate department routing with the M3 party prediction
-**Exit:** party + department predictions work together and return exact canonical department values where supported; unsupported/ambiguous cases safely return null or require review.
+## M4 — State department routing — COMPLETE
+- [x] Inspect canonical department vocabulary and audit State labels, missing values, and legacy labels
+- [x] Add explicit label aliases; fail training on unmapped labels rather than inventing canonical names
+- [x] Train a text-only State department classifier with similarity-group holdout evaluation
+- [x] Return exact canonical department labels for State; return null for Central/Private
+- [x] Integrate department routing with party classification
+- [x] Record class support, per-label metrics, and rare-class limitations
+- [x] User trained locally, ran `make check` (17 tests passed), and exercised the API
+- [x] PR #4 merged into main
+**Exit:** satisfied; model artifacts and dataset remain local/ignored.
+
+## M5 — Decision, evidence, confidence and review — IN PROGRESS
+- [x] Combine party and State-department scores into the API confidence field
+- [x] Add initial party/department thresholds and human-review rules
+- [x] Flag missing respondent-section evidence and missing State department
+- [x] Return reason text describing review triggers; preserve exact response fields
+- [x] Document that model scores are not calibrated probabilities and thresholds are provisional
+- [x] Add policy and API contract tests
+- [ ] User run `make check`, verify local API responses and review decisions
+- [ ] User approve merge after local validation
+**Exit:** response includes the assignment's fields, safely flags uncertainty, and does not treat model output as a legal determination.
 
 ## M5 — Decision, evidence, confidence and review
 - [ ] Integrate evidence extraction with predictions
