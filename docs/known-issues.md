@@ -1,11 +1,9 @@
 # Known issues / deferred improvements
 
-Track component gaps here while continuing the integration milestones.
-
-- OCR for scanned or image-only petitions is not implemented; ingestion now flags low-text PDFs.
+- OCR for scanned or image-only petitions is not implemented; ingestion flags low-text PDFs and classification returns 422.
 - Respondent extraction is a conservative heading/role heuristic. It can miss unusual formatting and does not resolve legal responsibility.
-- Party and department classifiers are not implemented.
-- Confidence calibration and human-review rules are not implemented.
-- The /api/classify endpoint intentionally returns a placeholder status until classification is wired in.
+- Party and department scores are raw model `predict_proba` outputs, not calibrated probabilities. M5 applies explicit initial review thresholds; proper calibration and threshold selection against legal error costs remain deferred.
+- Department performance is uneven for rare labels; low scores trigger review, but even high scores do not establish legal responsibility.
+- The user-facing HTML currently provides PDF inspection. The full classification display is an M6 item.
 
-Do not tune these in isolation before the remaining pipeline components are connected. Resolve them in milestone order and revisit quality in M8.
+Retain the human-review safeguard and revisit quality in M8.
