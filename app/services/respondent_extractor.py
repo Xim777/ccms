@@ -9,12 +9,16 @@ from typing import List
 from app.services.pdf_extractor import PageText
 
 
+# Match section labels only, not sentences that merely mention a respondent.
 RESPONDENT_HEADING = re.compile(
-    r"\b(respondents?|opposite\s+part(?:y|ies)|arrayed\s+as\s+respondents?)\b",
+    r"^\\s*(?:(?:\\d+[.)]\\s*)?)"
+    r"(?:respondents?|opposite\\s+part(?:y|ies)|arrayed\\s+as\\s+respondents?)"
+    r"(?:\\s*(?:no\\.?\\s*\\d+|\\d+\\s*(?:to|-)\\s*\\d+))?"
+    r"\\s*[:.\\-–]?\\s*$",
     re.IGNORECASE,
 )
 RESPONDENT_ROLE = re.compile(
-    r"\b(respondent\s*(?:no\.?\s*)?\d*|r\s*\d+|the\s+respondent)\b",
+    r"\\b(respondent\\s*(?:no\\.?\\s*)?\\d*|r\\s*\\d+|the\\s+respondent)\\b",
     re.IGNORECASE,
 )
 
