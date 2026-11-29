@@ -1,22 +1,27 @@
 # Project Milestones
 
-## Working principle
-**First make every component work together; then improve weak components.** Do not block downstream integration on early model accuracy. Record issues and revisit them in the final refinement milestone.
+## Branching and working principle
+- `main` is the stable, integrated branch. Do not make milestone implementation commits directly on `main`.
+- Each milestone gets a dedicated branch created from the current `main`.
+- Develop and test the milestone on its branch. Merge only after its exit criteria and local verification pass; then delete the branch before starting the next milestone.
+- **First make every component work together; then improve weak components.** Record deferred issues and revisit them in M8 unless they block integration.
 
-## M0 — Repository and application scaffold
+## M0 — Repository and application scaffold — COMPLETE
 - [x] Establish repository structure and local run instructions
-- [ ] Verify app starts locally
-- [ ] Verify health endpoint and upload page
-- [ ] Add basic automated tests
-**Exit:** app starts and its basic routes/tests work.
+- [x] Verify app starts locally
+- [x] Verify health endpoint and upload page
+- [x] Add basic automated tests
+**Exit:** satisfied; baseline tests passed and user confirmed M0 complete.
 
-## M1 — Dataset reconnaissance
-- [ ] Read dataset README and validate CSV schemas
-- [ ] Confirm all 1,500 label rows map to PDFs
-- [ ] Analyse party and department distributions
-- [ ] Inspect representative PDFs (text-based vs scanned, length, respondent section)
-- [ ] Record label/data quality findings
-**Exit:** reproducible dataset report and documented findings.
+## M1 — Dataset reconnaissance — COMPLETE
+- [x] Read dataset README and validate CSV schemas
+- [x] Confirm all 1,500 label rows map to PDFs
+- [x] Analyse party and department distributions
+- [x] Inspect representative PDFs (text-based vs scanned, length, respondent section)
+- [x] Record label/data quality findings
+- [x] Add reproducible audit script and findings report
+- [x] User ran the audit locally; PDF mapping/extraction checks passed
+**Exit:** satisfied. User ran the script locally; it completed with the expected data-quality findings.
 
 ## M2 — PDF ingestion and evidence extraction
 - [ ] Accept PDF uploads and validate file type/size
@@ -50,7 +55,7 @@
 
 ## M6 — Web UI and API integration
 - [ ] Upload page displays party, department, confidence, review flag, evidence, reason
-- [ ] API accepts multipart field \`file\` at \`/api/classify\`
+- [ ] API accepts multipart field `file` at `/api/classify`
 - [ ] Test API independently of UI
 - [ ] Add useful errors and loading states
 **Exit:** officer can use the prototype and API consumers can call it.
@@ -69,4 +74,4 @@
 - [ ] Document known limitations and human-review safeguards
 
 ## Deferred improvement log
-Add issues here during implementation; do not interrupt component integration unless a defect blocks the whole system.
+Add issues here during implementation; do not interrupt the integration milestones unless a defect blocks the pipeline.
