@@ -3,19 +3,19 @@
 Keep `main` stable. Work on one milestone branch at a time.
 
 ## For each milestone
-1. Start from the latest `main` and create a branch named `milestone-N-short-name`.
-2. Commit only changes relevant to that milestone. Keep commits small and descriptive.
-3. Pull the branch locally and run the relevant checks/tests. Do not merge code that has not been run.
-4. Review the diff, update milestone/known-issue documentation, and confirm the milestone exit criteria.
-5. Merge the branch into `main` (prefer a pull request so the diff and checks are visible).
-6. Confirm `main` contains the merged work, then delete the completed milestone branch.
-7. Create the next milestone branch from the updated `main`.
+1. Update local `main` and create `milestone-N-short-name` from the latest `main`.
+2. Tell the project assistant the exact branch name before remote implementation begins.
+3. Implement and commit only relevant milestone changes on that branch.
+4. Pull the remote branch locally and run relevant checks/tests. Do not claim validation until the output is reviewed.
+5. Review the diff, update milestone and known-issue documentation, and confirm exit criteria.
+6. Ask for explicit approval before opening/merging the PR. Merge only after local verification and approval.
+7. Confirm merged `main` locally before deleting milestone branches.
 
 ## If a defect appears
-- Keep the defect fix on the active milestone branch.
-- If it is an unrelated urgent fix, create a separate `fix/...` branch from `main`, validate and merge it, then rebase or update the milestone branch from the new `main` as appropriate.
+- Fix milestone-related defects on the active branch.
+- For an unrelated urgent fix, create a separate `fix/...` branch from `main`, validate and merge it, then update the milestone branch as needed.
 - Never force-push or commit experimental/broken work to `main`.
 - Do not delete a milestone branch before its merge has been confirmed.
 
-## Current branch
-`milestone-1-dataset-audit` — M1 audit script and findings report. Merge only after the local audit script runs successfully and its output is checked.
+## Active milestone
+See [MILESTONES.md](../MILESTONES.md) for the current branch and exit criteria.

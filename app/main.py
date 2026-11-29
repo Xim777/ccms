@@ -6,7 +6,7 @@ from app.services.party_classifier import PartyModelUnavailable, predict_party
 from app.services.department_classifier import DepartmentModelUnavailable, predict_department
 from app.services.review_policy import decide_review
 
-app = FastAPI(title="CCMS Case Classifier", version="0.3.0")
+app = FastAPI(title="CCMS Case Classifier", version="0.4.0")
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
@@ -18,14 +18,174 @@ def health():
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return """<!doctype html><html><head><meta charset="utf-8">
-    <title>CCMS Petition Classifier</title></head>
-    <body style="font-family:system-ui;max-width:760px;margin:48px auto;padding:0 16px">
+    return """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CCMS Petition Classifier</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, sans-serif; color: #172033; background: #f4f6fa; }
+    body { max-width: 820px; margin: 40px auto; padding: 0 18px 48px; }
+    header, section { background: white; border: 1px solid #dce2ec; border-radius: 12px; padding: 24px; margin-bottom: 18px; }
+    h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    h2 { margin-top: 0; font-size: 1.2rem; }
+    p { line-height: 1.55; }
+    .muted { color: #596579; font-size: .94rem; }
+    label { display: block; font-weight: 650; margin: 18px 0 8px; }
+    input[type=file] { width: 100%; padding: 12px; border: 1px solid #cbd3df; border-radius: 8px; background: #fff; box-sizing: border-box; }
+    button { margin-top: 16px; border: 0; border-radius: 8px; padding: 12px 18px; font: inherit; font-weight: 650; background: #173e77; color: white; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #status, #review { padding: 12px 14px; border-radius: 8px; margin: 14px 0; }
+    #status { background: #eef2f8; }
+    #review { background: #fff2d8; border: 1px solid #e7c36a; }
+    [hidden] { display: none !important; }
+    dl { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 12px; }
+    dt { font-weight: 650; } dd { margin: 0; overflow-wrap: anywhere; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f8fb; padding: 14px; border-radius: 8px; }
+    .api { overflow-wrap: anywhere; }
+    .evidence-list { display: grid; gap: 12px; }
+    .evidence-item { border: 1px solid #dce2ec; border-left: 4px solid #496b9c; border-radius: 8px; padding: 12px 14px; background: #fbfcfe; }
+    .evidence-page { font-weight: 700; margin: 0 0 7px; color: #243c5e; }
+    .evidence-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+    @media (max-width: 560px) { body { margin-top: 18px; } dl { grid-template-columns: 1fr; gap: 5px; } dd { margin-bottom: 12px; } }
+  </style>
+</head>
+<body>
+  <header>
     <h1>CCMS Petition Classifier</h1>
-    <p>Prototype interface. Upload a synthetic case-study petition to inspect local PDF text extraction.</p>
-    <form action="/inspect" method="post" enctype="multipart/form-data">
-    <input type="file" name="file" accept="application/pdf" required>
-    <button type="submit">Inspect PDF</button></form></body></html>"""
+    <p>Upload a synthetic case-study petition PDF to get a preliminary party classification and, for State cases, a department suggestion.</p>
+    <p class="muted">Prototype only. The output is decision support, not a legal determination. An officer must verify the petition and routing.</p>
+  </header>
+  <section>
+    <h2>Classify a petition</h2>
+    <form id="classify-form">
+      <label for="petition">Petition PDF (maximum 20 MB)</label>
+      <input id="petition" name="file" type="file" accept=".pdf,application/pdf" required>
+      <button id="submit-button" type="submit">Classify PDF</button>
+    </form>
+    <p id="status" role="status" aria-live="polite" hidden></p>
+    <div id="results" hidden>
+      <div id="review" role="alert" hidden><strong>Human review required.</strong> Check the original petition before taking action.</div>
+      <h2>Classification result</h2>
+      <dl>
+        <dt>Party</dt><dd id="party"></dd>
+        <dt>Department</dt><dd id="department"></dd>
+        <dt>Confidence score</dt><dd id="confidence"></dd>
+        <dt>Review flag</dt><dd id="review-flag"></dd>
+      </dl>
+      <h3>Evidence</h3>
+      <div id="evidence" class="evidence-list" aria-live="polite"></div>
+      <h3>Reason / review notes</h3>
+      <p id="reason"></p>
+      <p class="muted">Confidence is a model score, not a calibrated probability. The evidence excerpt is a heuristic respondent-section extraction; the model uses the petition text.</p>
+    </div>
+  </section>
+  <section>
+    <h2>API</h2>
+    <p class="api">POST <code>/api/classify</code> — multipart form field <code>file</code>. Interactive API documentation: <a href="/docs">/docs</a>.</p>
+  </section>
+<script>
+(() => {
+  const form = document.getElementById('classify-form');
+  const fileInput = document.getElementById('petition');
+  const button = document.getElementById('submit-button');
+  const status = document.getElementById('status');
+  const results = document.getElementById('results');
+  const review = document.getElementById('review');
+  const setText = (id, value) => { document.getElementById(id).textContent = value; };
+  const renderEvidence = (raw) => {
+    const container = document.getElementById('evidence');
+    container.replaceChildren();
+    const chunks = String(raw || '').split(String.fromCharCode(10) + 'Page ');
+    const entries = chunks.map((chunk, index) => {
+      const value = index === 0 ? chunk : 'Page ' + chunk;
+      const separator = value.indexOf(':');
+      if (separator > 0 && value.slice(0, separator).startsWith('Page ')) {
+        const page = value.slice(5, separator).trim();
+        if (/^[0-9]+$/.test(page)) return { page, text: value.slice(separator + 1).trim() };
+      }
+      return { page: null, text: value.trim() };
+    }).filter((entry) => entry.text.trim());
+    if (!entries.length) entries.push({ page: null, text: 'No respondent evidence was returned.' });
+    entries.forEach((entry) => {
+      const card = document.createElement('article');
+      card.className = 'evidence-item';
+      if (entry.page) {
+        const heading = document.createElement('p');
+        heading.className = 'evidence-page';
+        heading.textContent = 'Page ' + entry.page + ' — Respondent evidence';
+        card.appendChild(heading);
+      }
+      const paragraph = document.createElement('p');
+      paragraph.className = 'evidence-text';
+      paragraph.textContent = entry.text;
+      card.appendChild(paragraph);
+      container.appendChild(card);
+    });
+  };
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    results.hidden = true;
+    review.hidden = true;
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      status.textContent = 'Choose a PDF file first.';
+      status.hidden = false;
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      status.textContent = 'This file exceeds the 20 MB limit. Choose a smaller PDF.';
+      status.hidden = false;
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      status.textContent = 'Select a file with a .pdf extension.';
+      status.hidden = false;
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'Classifying…';
+    status.textContent = 'Uploading PDF and running the classifiers. Please wait.';
+    status.hidden = false;
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await fetch('/api/classify', { method: 'POST', body });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = typeof payload.detail === 'string' ? payload.detail : 'The server could not classify this PDF.';
+        const messages = {
+          400: 'Upload rejected: ' + detail,
+          413: 'File too large: ' + detail,
+          422: 'PDF needs attention: ' + detail,
+          503: 'Classifier unavailable: ' + detail
+        };
+        throw new Error(messages[response.status] || detail);
+      }
+      setText('party', payload.party || 'Not returned');
+      setText('department', payload.department || 'Not applicable / not assigned');
+      const score = Number(payload.confidence);
+      setText('confidence', Number.isFinite(score) ? score.toFixed(3) + ' (' + (score * 100).toFixed(1) + '% model score)' : 'Unavailable');
+      setText('review-flag', payload.needs_review ? 'Yes' : 'No');
+      renderEvidence(payload.evidence || 'No evidence text returned.');
+      setText('reason', payload.reason || 'No additional reason provided.');
+      review.hidden = !payload.needs_review;
+      results.hidden = false;
+      status.textContent = 'Classification completed.';
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : 'Request failed. Check the connection and try again.';
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Classify PDF';
+    }
+  });
+})();
+</script>
+</body>
+</html>"""
 
 
 async def read_pdf(file: UploadFile) -> bytes:
@@ -113,7 +273,7 @@ async def classify(file: UploadFile = File(...)):
         department_confidence = department_prediction["confidence"]
         confidence = min(confidence, department_confidence)
 
-    evidence = " ".join(
+    evidence = "\n".join(
         f"Page {item.page}: {item.text}" for item in evidence_items
     ) or "No respondent-section evidence was detected by the respondent-section heuristic; classification used extracted petition text."
     review = decide_review(
