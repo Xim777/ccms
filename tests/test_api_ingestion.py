@@ -108,7 +108,7 @@ def test_classify_flags_low_scores_and_missing_respondent_evidence(monkeypatch):
     monkeypatch.setattr(main, "predict_department", lambda text: {"department": "Finance", "confidence": 0.50})
     response = client.post(
         "/api/classify",
-        files={"file": ("petition.pdf", make_pdf("Petition text without a respondent heading"), "application/pdf")},
+        files={"file": ("petition.pdf", make_pdf("Ordinary petition body with no party section."), "application/pdf")},
     )
     assert response.status_code == 200
     body = response.json()
