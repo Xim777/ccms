@@ -1,9 +1,9 @@
-import fitz
+import pymupdf
 from app.services.pdf_extractor import extract_pdf_text
 
 
 def create_pdf(text: str) -> bytes:
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page()
     page.insert_text((72, 72), text)
     result = doc.tobytes()
