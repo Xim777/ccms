@@ -12,7 +12,8 @@ Live prototype: https://ccms-d8j5.onrender.com
 2. Create the environment and install dependencies: `make setup`.
 3. Start the app: `make run`.
 4. Open `http://127.0.0.1:8000`; API docs: `http://127.0.0.1:8000/docs`.
-5. Install Tesseract locally (`brew install tesseract` on macOS; `sudo apt-get install tesseract-ocr tesseract-ocr-eng` on Debian/Ubuntu).\n6. Run tests: `make check`.
+5. Install Tesseract locally (`brew install tesseract` on macOS; `sudo apt-get install tesseract-ocr tesseract-ocr-eng` on Debian/Ubuntu).
+6. Run tests: `make check`.
 
 ## Officer workflow
 Upload a synthetic petition PDF from the home page and choose **Classify PDF**. The result includes the party, State department (when applicable), confidence score, human-review flag, extracted respondent evidence and review reason. The page warns that the model is decision support and not a legal determination.
@@ -50,7 +51,7 @@ files. The supplied case-study data and committed model artifacts are synthetic.
 Keep bulk documents outside Git; do not upload real court or citizen documents
 to this prototype.
 
-## Deployment (M7)
+## Deployment
 The live prototype is hosted at https://ccms-d8j5.onrender.com.
 See [deployment and submission guide](docs/deployment.md) and the Render Blueprint
 (`render.yaml`). The two required trained synthetic-data models are included in
