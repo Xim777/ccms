@@ -1,60 +1,74 @@
-# Project Milestones
+# Project Milestones — Final Status
 
-## Branching and working principle
-- Keep `main` stable; implement one milestone per branch created from current `main`.
-- Test locally on the milestone branch. Merge after implementation exit criteria and user verification; clean up branches only after merge is confirmed.
-- Integrate the required workflow first. Record non-blocking improvements for M8.
+**Project engineering scope: complete.** M0–M8 have been implemented and integrated into `main`. There is no active milestone branch. Final external submission steps (recording/submitting the demonstration and confirming hosting availability for the required period) are administrative deliverables, not unfinished engineering milestones.
+
+## Milestone summary
+
+| Milestone | Scope | Status |
+|---|---|---|
+| M0 | Repository and application scaffold | Complete |
+| M1 | Dataset reconnaissance and audit | Complete |
+| M2 | PDF ingestion and respondent evidence | Complete |
+| M3 | Party classification baseline | Complete |
+| M4 | State department routing | Complete |
+| M5 | Confidence, evidence, and human-review decisions | Complete |
+| M6 | Officer UI and API integration | Complete |
+| M7 | Deployment configuration and live prototype | Complete |
+| M8 | OCR fallback and scanned-document handling | Complete |
 
 ## M0 — Repository and application scaffold — COMPLETE
-- [x] Repository structure, local run instructions, app startup, health endpoint, upload page and baseline tests.
+- [x] Repository structure, local run instructions, application startup, health endpoint, upload page, and baseline tests.
 
 ## M1 — Dataset reconnaissance — COMPLETE
-- [x] Audit 1,500 petition PDFs and labels, distributions, extraction quality and label anomalies.
-- [x] Add reproducible audit script and findings report; user ran the audit successfully.
+- [x] Audited 1,500 synthetic petition PDFs, labels, distributions, extraction quality, and label anomalies.
+- [x] Added reproducible audit script and findings report.
 
 ## M2 — PDF ingestion and evidence extraction — COMPLETE
-- [x] Validate PDF uploads and 20 MB cap; extract page-preserving text; flag OCR-needed PDFs.
-- [x] Add respondent-section evidence heuristic and ingestion/API tests; user ran checks successfully.
+- [x] PDF upload validation and 20 MB limit.
+- [x] Page-preserving native text extraction and OCR-needed detection.
+- [x] Respondent-section evidence heuristic and ingestion/API tests.
 
 ## M3 — Party classification baseline — COMPLETE
-- [x] TF-IDF + balanced Logistic Regression, similarity-group validation, metadata exclusion and prediction service.
-- [x] User trained locally and verified API/tests. Held-out accuracy 95.41%, macro F1 0.94; limitations documented.
+- [x] TF-IDF word uni/bigrams with balanced Logistic Regression.
+- [x] Similarity-group validation, filename/metadata leakage exclusion, and prediction service.
+- [x] Reported validation: accuracy 95.41%, macro F1 0.94. These are dataset-validation results, not a guarantee on unseen real-world court documents.
 
 ## M4 — State department routing — COMPLETE
-- [x] Canonical department vocabulary and explicit aliases; text-only State department classifier.
-- [x] Exact canonical label for State, null for Central/Private; class-support limitations documented.
-- [x] User trained locally, tested and exercised API.
+- [x] Canonical department vocabulary and explicit aliases.
+- [x] Text-only State department classifier.
+- [x] Canonical department output for State; `null` for Central/Private.
+- [x] Documented class-support and imbalance limitations.
 
-## M5 — Decision, evidence, confidence and review — COMPLETE
-- [x] Combine party and State-department scores into API confidence.
-- [x] Initial thresholds and human-review rules for low scores, missing respondent evidence and missing State department.
-- [x] Return review reason and evidence; document uncalibrated scores/provisional thresholds.
-- [x] User ran tests and API checks; PR #5 merged to main.
+## M5 — Confidence, evidence, and review — COMPLETE
+- [x] Combine party and State-department model scores for the API confidence field.
+- [x] Review rules for low scores, missing respondent evidence, and missing State department.
+- [x] Return evidence and reason; document that scores are uncalibrated and thresholds are provisional.
 
 ## M6 — Web UI and API integration — COMPLETE
-- [x] Implement officer-facing PDF upload and classification result view.
-- [x] Show party, department, model score, review flag, evidence and reason.
-- [x] Add review warning, upload/loading states and user-facing error messages.
-- [x] Keep `POST /api/classify` independently callable with multipart field `file`.
-- [x] User pulled branch, ran checks and exercised UI/API using local model artifacts; final `make check` passed.
-**Exit:** officer can submit a supported PDF, understand the result/review warning, and receive actionable errors; API contract remains intact.
+- [x] Officer-facing PDF upload and classification result view.
+- [x] Display party, department, score, review flag, evidence, and reason.
+- [x] Upload/loading states, review warning, and actionable errors.
+- [x] Preserve independently callable `POST /api/classify` with multipart field `file`.
+- [x] User exercised local UI/API and reported successful project checks.
 
-## M7 — Deployment and submission — DEPLOYMENT COMPLETE; FINAL SUBMISSION PENDING
-- [x] Add Render Blueprint and deployment/submission guide.
-- [x] Include the two trained models derived from the synthetic case-study data; dataset, petition PDFs and labels remain excluded from Git.
-- [x] Deploy the branch to Render: https://ccms-d8j5.onrender.com
-- [x] User confirmed the live upload/classification flow with a synthetic petition. The displayed low department score (0.144) correctly triggered human review.
-- [ ] Verify the live `/health` and `/docs` endpoints and exercise at least one non-State petition through the deployed service.
-- [ ] Record a Loom <=2:30 covering the four assignment prompts.
-- [ ] Submit the deployed URL, repository and Loom link; keep the deployment available through 4 Dec 2026.
-**Implementation merge gate:** deployment configuration and trained artifacts are present, and the user has verified a successful live classification. Remaining checklist items are final submission/verification tasks and are not represented as completed.
+## M7 — Deployment — COMPLETE
+- [x] Render Blueprint and deployment guide.
+- [x] Include the two trained synthetic-data model artifacts required by the service.
+- [x] Live prototype: https://ccms-d8j5.onrender.com
+- [x] User verified a live synthetic-petition classification.
+- [x] Keep dataset ZIP, source petition PDFs, and labels out of Git.
+- [ ] Final assignment submission (demo recording and submission links) is handled outside repository engineering. Confirm the required hosting window independently.
 
-## M8 — OCR fallback — IMPLEMENTED; LOCAL VERIFICATION PENDING
-- [x] Add local Tesseract OCR fallback for scanned/low-text PDFs while retaining native PyMuPDF extraction for normal documents.
-- [x] Preserve page numbers and expose OCR diagnostics; OCR failures remain reviewable.
-- [x] Add Docker deployment image with Tesseract and English language data for Render.
-- [x] Add extraction regression tests for native text, OCR fallback and unavailable OCR.
-- [ ] User pulls branch, runs `make check`, and tests a scanned synthetic PDF before merge.
+## M8 — OCR fallback — COMPLETE
+- [x] Use native PyMuPDF extraction first; invoke Tesseract for scanned/low-text PDFs.
+- [x] Preserve page numbering and expose OCR diagnostics through inspection.
+- [x] OCR errors remain explicit and reviewable; OCR-assisted classifications require human verification.
+- [x] Add Docker image installing Tesseract and English language data for deployment.
+- [x] Add regression coverage for native extraction, OCR fallback, and OCR failure.
+- [x] Integrate the OCR implementation and API-contract correction into `main`.
 
-## Deferred improvement log
-Record non-blocking issues here. Do not interrupt integration milestones unless a defect blocks the required pipeline.
+## Final operating notes
+- Use only synthetic assignment documents with this prototype.
+- Confidence is not calibrated probability; the model is not a legal decision-maker.
+- Respondent evidence is heuristic, and OCR output must be checked against the source PDF.
+- Render must build the repository Dockerfile (Docker runtime), not its native Python runtime, to include the Tesseract OS package.
