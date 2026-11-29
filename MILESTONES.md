@@ -33,24 +33,29 @@
 - [x] PR #2 merged into main
 **Exit:** extraction component works independently and through the web/API flow.
 
-## M3 — Party classification baseline — IN PROGRESS
+## M3 — Party classification baseline — COMPLETE
 - [x] Add TF-IDF + balanced Logistic Regression training pipeline
 - [x] Add text-similarity grouping and group-held-out validation split
 - [x] Exclude filename and label metadata from model features
 - [x] Add model loading/prediction component with probability output
 - [x] Connect party prediction to `/api/classify` (interim M3 response)
 - [x] Add API integration test and training/evaluation report output
-- [ ] User runs `make check` and trains the model locally
-- [ ] Review group split, metrics, confusion matrix and errors before merge
-**Exit:** local training succeeds; metrics/failure examples reviewed; classifier runs through PDF upload and API; limitations documented.
+- [x] User trained model locally and ran `make check` (13 tests passed)
+- [x] Reviewed validation metrics, confusion matrix and 14 errors
+- [x] Tested classification through PDF upload/API
+- [x] PR #3 merged into main
+**Exit:** satisfied. Validation accuracy 95.41%, macro F1 0.94 on synthetic held-out data; limitations documented.
 
-## M4 — State department routing
-- [ ] Load authoritative department names from departments.csv
+## M4 — State department routing — IN PROGRESS
+- [ ] Locate and inspect the supplied authoritative `departments.csv` and its schema
+- [ ] Audit department labels for State cases, including missing and legacy/noncanonical names
+- [ ] Define a reproducible label-normalization/mapping strategy without inventing canonical names
 - [ ] Build department prediction for State cases
-- [ ] Ensure exact department-name output
+- [ ] Ensure exact canonical department-name output
 - [ ] Return null department for Central/Private
-- [ ] Record department-level metrics and weak classes
-**Exit:** party + department predictions work together.
+- [ ] Record department-level metrics, class support and weak classes
+- [ ] Integrate department routing with the M3 party prediction
+**Exit:** party + department predictions work together and return exact canonical department values where supported; unsupported/ambiguous cases safely return null or require review.
 
 ## M5 — Decision, evidence, confidence and review
 - [ ] Integrate evidence extraction with predictions
