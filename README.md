@@ -3,7 +3,7 @@
 Prototype for classifying synthetic Madras High Court petition PDFs and routing State cases to a Tamil Nadu Government department.
 
 ## Current status
-**M0–M5 are integrated into `main`. M6 officer-facing upload/classification UI and API integration is in progress on `milestone-6-web-ui-api`.**
+**M0–M6 are integrated into `main`. M7 deployment and submission is in progress on `milestone-7-deployment-submission`.**
 
 ## Run locally
 1. Pull the active milestone branch (see [branch workflow](docs/branch-workflow.md)).
@@ -43,3 +43,7 @@ called independently of the web page.
 Do not commit the dataset, petition PDFs, labels, model artifacts, credentials,
 or environment files. The supplied case-study data is synthetic, but keep bulk
 documents outside Git as instructed.
+
+
+## Deployment (M7)
+See [deployment and submission guide](docs/deployment.md) and the Render Blueprint (`render.yaml`). The generated model artifacts are required at runtime but excluded from Git by default; follow the guide to provide the trained synthetic-data models to the deployment. Do not upload real case documents or the dataset ZIP.
