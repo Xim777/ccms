@@ -298,6 +298,4 @@ async def classify(file: UploadFile = File(...)):
         "needs_review": review.needs_review or extraction.ocr_used,
         "evidence": evidence,
         "reason": review_reason,
-        "ocr_used": extraction.ocr_used,
-        "ocr_pages": extraction.ocr_pages or [],
     }
