@@ -2,7 +2,7 @@
 
 ## Branching and working principle
 - Keep `main` stable; implement one milestone per branch created from current `main`.
-- Test locally on the milestone branch. Merge only after exit criteria and user verification; clean up branches only after merge is confirmed.
+- Test locally on the milestone branch. Merge after implementation exit criteria and user verification; clean up branches only after merge is confirmed.
 - Integrate the required workflow first. Record non-blocking improvements for M8.
 
 ## M0 — Repository and application scaffold — COMPLETE
@@ -39,13 +39,15 @@
 - [x] User pulled branch, ran checks and exercised UI/API using local model artifacts; final `make check` passed.
 **Exit:** officer can submit a supported PDF, understand the result/review warning, and receive actionable errors; API contract remains intact.
 
-## M7 — Deployment and submission — IN PROGRESS
-- [x] Add Render Blueprint and deployment/submission guide; update M6 status.
-- [ ] Provide trained model artifacts to the host without publishing the dataset or petition PDFs.
-- [ ] Deploy and smoke-test public URL; keep it available through 4 Dec 2026.
+## M7 — Deployment and submission — DEPLOYMENT COMPLETE; FINAL SUBMISSION PENDING
+- [x] Add Render Blueprint and deployment/submission guide.
+- [x] Include the two trained models derived from the synthetic case-study data; dataset, petition PDFs and labels remain excluded from Git.
+- [x] Deploy the branch to Render: https://ccms-d8j5.onrender.com
+- [x] User confirmed the live upload/classification flow with a synthetic petition. The displayed low department score (0.144) correctly triggered human review.
+- [ ] Verify the live `/health` and `/docs` endpoints and exercise at least one non-State petition through the deployed service.
 - [ ] Record a Loom <=2:30 covering the four assignment prompts.
-- [ ] Submit deployed URL, repository and Loom.
-**Exit:** all assignment deliverables submitted.
+- [ ] Submit the deployed URL, repository and Loom link; keep the deployment available through 4 Dec 2026.
+**Implementation merge gate:** deployment configuration and trained artifacts are present, and the user has verified a successful live classification. Remaining checklist items are final submission/verification tasks and are not represented as completed.
 
 ## M8 — Final refinement (only after M0–M7)
 - [ ] Review deferred issues; improve extraction/OCR, respondent identification, classification and calibration only where evidence supports it.
