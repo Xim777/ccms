@@ -43,7 +43,7 @@ def home():
     dl { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 12px; }
     dt { font-weight: 650; } dd { margin: 0; overflow-wrap: anywhere; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f8fb; padding: 14px; border-radius: 8px; }
-    .api { overflow-wrap: anywhere; }
+    .api { overflow-wrap: anywhere; }\n    .evidence-list { display: grid; gap: 12px; }\n    .evidence-item { border: 1px solid #dce2ec; border-left: 4px solid #496b9c; border-radius: 8px; padding: 12px 14px; background: #fbfcfe; }\n    .evidence-page { font-weight: 700; margin: 0 0 7px; color: #243c5e; }\n    .evidence-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
     @media (max-width: 560px) { body { margin-top: 18px; } dl { grid-template-columns: 1fr; gap: 5px; } dd { margin-bottom: 12px; } }
   </style>
 </head>
@@ -71,7 +71,7 @@ def home():
         <dt>Review flag</dt><dd id="review-flag"></dd>
       </dl>
       <h3>Evidence</h3>
-      <pre id="evidence"></pre>
+      <div id="evidence" class="evidence-list" aria-live="polite"></div>
       <h3>Reason / review notes</h3>
       <p id="reason"></p>
       <p class="muted">Confidence is a model score, not a calibrated probability. The evidence excerpt is a heuristic respondent-section extraction; the model uses the petition text.</p>
@@ -90,6 +90,30 @@ def home():
   const results = document.getElementById('results');
   const review = document.getElementById('review');
   const setText = (id, value) => { document.getElementById(id).textContent = value; };
+  const renderEvidence = (raw) => {
+    const container = document.getElementById('evidence');
+    container.replaceChildren();
+    const entries = String(raw || '').split(/\\n(?=Page \\d+:)/).map((entry) => {
+      const match = entry.match(/^Page (\\d+):\\s*([\\s\\S]*)$/);
+      return match ? { page: match[1], text: match[2] } : { page: null, text: entry };
+    }).filter((entry) => entry.text.trim());
+    if (!entries.length) entries.push({ page: null, text: 'No respondent evidence was returned.' });
+    entries.forEach((entry) => {
+      const card = document.createElement('article');
+      card.className = 'evidence-item';
+      if (entry.page) {
+        const heading = document.createElement('p');
+        heading.className = 'evidence-page';
+        heading.textContent = 'Page ' + entry.page + ' — Respondent evidence';
+        card.appendChild(heading);
+      }
+      const paragraph = document.createElement('p');
+      paragraph.className = 'evidence-text';
+      paragraph.textContent = entry.text;
+      card.appendChild(paragraph);
+      container.appendChild(card);
+    });
+  };
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -136,7 +160,7 @@ def home():
       const score = Number(payload.confidence);
       setText('confidence', Number.isFinite(score) ? score.toFixed(3) + ' (' + (score * 100).toFixed(1) + '% model score)' : 'Unavailable');
       setText('review-flag', payload.needs_review ? 'Yes' : 'No');
-      setText('evidence', payload.evidence || 'No evidence text returned.');
+      renderEvidence(payload.evidence || 'No evidence text returned.');
       setText('reason', payload.reason || 'No additional reason provided.');
       review.hidden = !payload.needs_review;
       results.hidden = false;
