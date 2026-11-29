@@ -24,6 +24,8 @@ WRIT PETITION FILED UNDER ARTICLE 226""",
     assert "Secretary to Government" in evidence[0].text
     assert "Registrar, Erode University" in evidence[0].text
     assert "Respondents" in evidence[0].text
+    assert "|-Vs-|" not in evidence[0].text
+    assert "| " not in evidence[0].text
 
 
 def test_extracts_inline_single_line_respondent_caption():
