@@ -263,7 +263,7 @@ async def classify(file: UploadFile = File(...)):
         department_confidence = department_prediction["confidence"]
         confidence = min(confidence, department_confidence)
 
-    evidence = " ".join(
+    evidence = "\\n".join(
         f"Page {item.page}: {item.text}" for item in evidence_items
     ) or "No respondent-section evidence was detected by the respondent-section heuristic; classification used extracted petition text."
     review = decide_review(
