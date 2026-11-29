@@ -31,15 +31,17 @@
 - [x] Return review reason and evidence; document uncalibrated scores/provisional thresholds.
 - [x] User ran tests and API checks; PR #5 merged to main.
 
-## M6 — Web UI and API integration — IN PROGRESS
+## M6 — Web UI and API integration — COMPLETE
 - [x] Implement officer-facing PDF upload and classification result view.
 - [x] Show party, department, model score, review flag, evidence and reason.
 - [x] Add review warning, upload/loading states and user-facing error messages.
 - [x] Keep `POST /api/classify` independently callable with multipart field `file`.
-- [ ] User pull branch, run checks and exercise UI/API using local model artifacts.
+- [x] User pulled branch, ran checks and exercised UI/API using local model artifacts; final `make check` passed.
 **Exit:** officer can submit a supported PDF, understand the result/review warning, and receive actionable errors; API contract remains intact.
 
-## M7 — Deployment and submission
+## M7 — Deployment and submission — IN PROGRESS
+- [x] Add Render Blueprint and deployment/submission guide; update M6 status.
+- [ ] Provide trained model artifacts to the host without publishing the dataset or petition PDFs.
 - [ ] Deploy and smoke-test public URL; keep it available through 4 Dec 2026.
 - [ ] Record a Loom <=2:30 covering the four assignment prompts.
 - [ ] Submit deployed URL, repository and Loom.
