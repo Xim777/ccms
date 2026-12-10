@@ -334,3 +334,8 @@ def test_home_page_explains_agreement_score_in_hybrid_mode(monkeypatch):
     page = client.get("/").text
     assert "% of independent votes agree)" in page
     assert "calibrated probability" in page
+
+
+def test_prompt_states_the_first_respondent_rule_for_mixed_cases():
+    prompt = build_prompt(PETITION, [], DEPARTMENTS)
+    assert "decided by the first-named respondent" in prompt

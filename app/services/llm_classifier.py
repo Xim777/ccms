@@ -72,6 +72,7 @@ Classification rules
    - State: a Tamil Nadu Government department, officer or body is the respondent who must answer.
    - Central: the Union of India, a Union ministry or a Central Government body.
    - Private: individuals, companies or other non-government parties.
+   - Mixed respondents: when the respondents include more than one kind of party (for example the Union of India and Tamil Nadu officers), the party is decided by the first-named respondent (respondent no. 1). Later respondents do not change it.
 2. If the party is State, choose exactly one department from the permitted list.
 3. If the party is Central or Private, return department as "NONE".
 4. The similar labelled petitions are reference examples only. Do not copy their labels; decide from this petition's own respondents.
