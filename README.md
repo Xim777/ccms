@@ -38,6 +38,10 @@ python scripts/train_department_classifier.py data/ccms-ai-case-study
 
 Training outputs are generated under `artifacts/`. The two trained synthetic-data model files (`party_classifier.joblib` and `department_classifier.joblib`) are tracked for deployment. Do not commit the dataset ZIP, petition PDFs, labels, credentials, or environment files. Models use petition text; filenames and label metadata are excluded. Validation uses text-similarity groups to reduce template leakage.
 
+## Hybrid LLM mode (optional)
+
+`CCMS_CLASSIFIER=hybrid` switches `/api/classify` to a retrieval plus Gemini pipeline whose review flag is computed from agreement between independent signals. It is off by default. Setup, design and evaluation are in [M9](docs/m9-hybrid-llm.md).
+
 ## Classification API
 
 `POST /api/classify` accepts a PDF as multipart form field `file`. It returns the assignment's six-field response contract:
