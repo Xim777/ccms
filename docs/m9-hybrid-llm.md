@@ -1,6 +1,6 @@
 # M9: Hybrid retrieval and LLM classifier
 
-This milestone adds a second classification pipeline that sits alongside the original logistic regression pipeline. It is switched off by default: `/api/classify` behaves exactly as before unless `CCMS_CLASSIFIER=hybrid` is set.
+This milestone adds a second classification pipeline that sits alongside the original logistic regression pipeline. It is merged into `main` and switched off by default: `/api/classify` behaves exactly as before unless `CCMS_CLASSIFIER=hybrid` is set.
 
 ## Why
 
@@ -15,7 +15,7 @@ The original review flag was driven by raw `predict_proba` scores with hand-pick
 
 1. **Respondent excerpt.** The respondent section or cause-title caption is extracted with the existing heuristic. A bare mention of "respondent" no longer counts as strong evidence.
 2. **Retrieval.** A TF-IDF index fitted on the respondent excerpts of labelled petitions (not whole petitions, so boilerplate does not dominate) returns the 5 most similar labelled petitions.
-3. **LLM.** Gemini receives the petition, the neighbours' respondent excerpts and labels, and the 38 canonical departments. Structured output forces `party` and `department` into enums. Petition and example text sit inside delimiters, and the prompt tells the model to ignore instructions inside them. One call runs at temperature 0 (the prediction) and, by default, two more at 0.7 to measure consistency.
+3. **LLM.** Gemini (default `gemini-3.5-flash-lite`, set with `CCMS_GEMINI_MODEL`) receives the petition, the neighbours' respondent excerpts and labels, and the 38 canonical departments. When the respondents mix parties (for example the Union of India and Tamil Nadu officers), the prompt tells it that the first-named respondent decides the party. Structured output forces `party` and `department` into enums. Petition and example text sit inside delimiters, and the prompt tells the model to ignore instructions inside them. One call runs at temperature 0 (the prediction) and, by default, two more at 0.7 to measure consistency.
 4. **Review flag, computed in code** (`app/services/hybrid_policy.py`). The LLM's own `needs_review` is one signal among these:
 
 | Signal | Fires when |
@@ -59,6 +59,22 @@ The script uses the same group-held-out split as training. It retrains the logis
 - errors missed by the flag (wrong and not flagged), and correct cases that were flagged;
 - for each hybrid signal, how often it fired, how often it fired on an error, and the flag rate and missed errors if it were removed. Use this to drop signals that add flags without catching errors, and to tune `SIMILARITY_FLOOR` and `NEIGHBOR_MAJORITY_FLOOR`.
 
+## Preliminary results
+
+On 60 petitions from the group-held-out validation split (`--limit 60`, 3 runs per petition, `gemini-3.5-flash-lite`), before the mixed-respondent prompt rule was added:
+
+| Measure | Original | Hybrid |
+| --- | --- | --- |
+| Flagged for review | 58% (35) | 22% (13) |
+| Correct answers flagged anyway | 34 | 12 |
+| Wrong answers not flagged | 1 | 0 |
+| Accuracy of answers that skip review | 96% | 100% (47 of 47) |
+| Party accuracy | 98.3% | 98.3% |
+| State department accuracy | 94.1% | 97.1% |
+| Party and department both correct | 96.7% | 98.3% |
+
+Gemini used about 6,500 tokens per petition. Sixty petitions is a small sample; the full run below is the validation of record.
+
 ## Final validation
 
 Run the whole validation split and write a committable summary:
@@ -73,4 +89,4 @@ The summary adds 95% Wilson confidence intervals, an exact McNemar test on joint
 
 - Synthetic data only. Real petitions must not be sent to an external API without a data-processing agreement that excludes training and keeps processing in India.
 - Each petition costs 3 Gemini calls by default (set `CCMS_LLM_SAMPLES=1` to cut cost and drop the consistency signal) and takes seconds rather than milliseconds.
-- The retrieval index (`artifacts/retrieval_index.joblib`) is git-ignored and built locally. Deploying the hybrid mode to Render needs a decision on shipping the index and setting `GEMINI_API_KEY` as a Render secret.
+- The retrieval index (`artifacts/retrieval_index.joblib`) is committed so Render can load it. It holds respondent excerpts and labels from the synthetic dataset only. Enabling hybrid mode on Render needs `GEMINI_API_KEY` set as a Render secret; see the [deployment guide](deployment.md).
