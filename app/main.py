@@ -1,14 +1,28 @@
+import os
+
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from app.services.pdf_extractor import PDFExtractionError, extract_pdf_text
 from app.services.respondent_extractor import extract_respondent_evidence
 from app.services.party_classifier import PartyModelUnavailable, predict_party
 from app.services.department_classifier import DepartmentModelUnavailable, predict_department
 from app.services.review_policy import decide_review
+from app.services.hybrid_pipeline import classify_hybrid
+from app.services.retrieval import RetrievalUnavailable
 
 app = FastAPI(title="CCMS Case Classifier", version="0.5.0")
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+
+
+def classifier_mode() -> str:
+    """'lr' (default, the original pipeline) or 'hybrid' (retrieval + LLM).
+
+    The default stays 'lr' so a deployment changes behaviour only when
+    CCMS_CLASSIFIER=hybrid is set explicitly.
+    """
+    return os.getenv("CCMS_CLASSIFIER", "lr").strip().lower()
 
 
 @app.get("/health")
@@ -261,6 +275,37 @@ async def classify(file: UploadFile = File(...)):
         detail = extraction.ocr_error or "OCR was attempted but did not recover enough text. Please review the PDF manually."
         raise HTTPException(status_code=422, detail=detail)
 
+    evidence_text = "\n".join(
+        f"Page {item.page}: {item.text}" for item in evidence_items
+    )
+
+    if classifier_mode() == "hybrid":
+        try:
+            outcome = await run_in_threadpool(classify_hybrid, extraction.text, evidence_items)
+        except RetrievalUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except PartyModelUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except DepartmentModelUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        decision = outcome.decision
+        evidence_parts = []
+        if decision.evidence_quote:
+            evidence_parts.append(f"LLM-cited evidence: {decision.evidence_quote}")
+        if evidence_text:
+            evidence_parts.append(evidence_text)
+        reason = decision.reason
+        if extraction.ocr_used:
+            reason = f"{reason} OCR was used; verify the extracted text against the original PDF."
+        return {
+            "party": decision.party,
+            "department": decision.department,
+            "confidence": decision.confidence,
+            "needs_review": decision.needs_review or extraction.ocr_used,
+            "evidence": "\n".join(evidence_parts) or "No respondent evidence was located.",
+            "reason": reason,
+        }
+
     try:
         prediction = predict_party(extraction.text)
     except PartyModelUnavailable as exc:
@@ -278,9 +323,7 @@ async def classify(file: UploadFile = File(...)):
         department_confidence = department_prediction["confidence"]
         confidence = min(confidence, department_confidence)
 
-    evidence = "\n".join(
-        f"Page {item.page}: {item.text}" for item in evidence_items
-    ) or "No respondent-section evidence was detected by the respondent-section heuristic; classification used extracted petition text."
+    evidence = evidence_text or "No respondent-section evidence was detected by the respondent-section heuristic; classification used extracted petition text."
     review = decide_review(
         party_confidence=prediction["confidence"],
         department_confidence=department_confidence,
