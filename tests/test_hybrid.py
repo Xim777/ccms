@@ -242,3 +242,81 @@ def test_api_uses_hybrid_only_when_switched_on(monkeypatch):
     assert body["party"] == "State" and body["department"] == "School Education"
     assert body["needs_review"] is False
     assert body["evidence"].startswith("LLM-cited evidence:")
+
+
+# Retries and rate limiting ---------------------------------------------------
+
+class ApiError(Exception):
+    def __init__(self, code, message="boom"):
+        super().__init__(message)
+        self.code = code
+        self.status = "RESOURCE_EXHAUSTED" if code == 429 else "ERROR"
+        self.message = message
+        self.details = {"error": {"details": [{"retryDelay": "0s"}]}}
+
+
+def test_quota_errors_are_retried_then_succeed(monkeypatch):
+    from app.services import llm_classifier
+
+    monkeypatch.setattr(llm_classifier.time, "sleep", lambda seconds: None)
+    attempts = []
+
+    def call():
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise ApiError(429)
+        return Generation(text="{}")
+
+    assert llm_classifier._call_with_retry(call, attempts=5).text == "{}"
+    assert len(attempts) == 3
+
+
+def test_client_errors_fail_at_once_with_a_readable_reason(monkeypatch):
+    from app.services import llm_classifier
+
+    monkeypatch.setattr(llm_classifier.time, "sleep", lambda seconds: None)
+    attempts = []
+
+    def call():
+        attempts.append(1)
+        raise ApiError(403, "API key not valid. key=SECRET123")
+
+    with pytest.raises(LLMUnavailable) as info:
+        llm_classifier._call_with_retry(call, attempts=5)
+    assert len(attempts) == 1
+    assert "403" in str(info.value) and "SECRET123" not in str(info.value)
+
+
+def test_rate_limiter_spaces_calls(monkeypatch):
+    from app.services import llm_classifier
+
+    clock = [100.0]
+    sleeps = []
+    monkeypatch.setattr(llm_classifier.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(llm_classifier.time, "sleep", lambda seconds: sleeps.append(seconds))
+    limiter = llm_classifier.RateLimiter(rpm=30)
+    limiter.wait()
+    limiter.wait()
+    limiter.wait()
+    assert sleeps == [pytest.approx(2.0), pytest.approx(4.0)]
+
+
+def test_pipeline_reports_llm_error(monkeypatch):
+    from app.services import hybrid_pipeline
+
+    index = build_index(["Secretary School Education Department"], ["State"], ["School Education"], [0])
+
+    class Down:
+        model = "fake"
+
+        def __call__(self, prompt, schema, temperature):
+            raise LLMUnavailable("403 PERMISSION_DENIED: bad key")
+
+    monkeypatch.setattr(hybrid_pipeline, "predict_party", lambda text, model=None: {"party": "State", "confidence": 0.9})
+    monkeypatch.setattr(hybrid_pipeline, "predict_department", lambda text, model=None: {"department": "School Education", "confidence": 0.4})
+    outcome = hybrid_pipeline.classify_hybrid(
+        PETITION, [], index=index, generator=Down(), departments=DEPARTMENTS, samples=1
+    )
+    assert outcome.llm is None
+    assert outcome.llm_error == "403 PERMISSION_DENIED: bad key"
+    assert outcome.decision.needs_review is True

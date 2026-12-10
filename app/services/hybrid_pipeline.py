@@ -21,6 +21,7 @@ class HybridOutcome:
     llm: LLMResult | None
     lr_party: str
     lr_department: str | None
+    llm_error: str | None = None
 
 
 def classify_hybrid(
@@ -69,4 +70,5 @@ def classify_hybrid(
         llm=llm,
         lr_party=lr_party,
         lr_department=lr_department,
+        llm_error=llm_error,
     )

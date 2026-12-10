@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import json
 import os
+import random
+import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -175,18 +178,74 @@ def default_generator() -> GeminiGenerator:
     return _generator
 
 
-def _call_with_retry(call: Callable[[], Generation], attempts: int = 3) -> Generation:
-    delay = 1.0
-    for attempt in range(attempts):
+class RateLimiter:
+    """Spaces calls evenly so that at most ``rpm`` requests start per minute."""
+
+    def __init__(self, rpm: float = 0) -> None:
+        self._lock = threading.Lock()
+        self._next = 0.0
+        self.set_rpm(rpm)
+
+    def set_rpm(self, rpm: float) -> None:
+        self.interval = 60.0 / rpm if rpm and rpm > 0 else 0.0
+
+    def wait(self) -> None:
+        if not self.interval:
+            return
+        with self._lock:
+            now = time.monotonic()
+            start = max(now, self._next)
+            self._next = start + self.interval
+        if start > now:
+            time.sleep(start - now)
+
+
+rate_limiter = RateLimiter(float(os.getenv("CCMS_LLM_RPM", "0") or 0))
+
+RETRYABLE_CODES = {408, 429, 500, 502, 503, 504}
+MAX_ATTEMPTS = int(os.getenv("CCMS_LLM_MAX_ATTEMPTS", "6"))
+MAX_BACKOFF_SECONDS = 60.0
+
+
+def describe_error(exc: Exception) -> str:
+    """Short, key-free description such as '429 RESOURCE_EXHAUSTED: quota exceeded'."""
+    code = getattr(exc, "code", None)
+    status = getattr(exc, "status", None)
+    message = getattr(exc, "message", None) or str(exc)
+    message = re.sub(r"key=[^&\s]+", "key=***", message)
+    prefix = " ".join(str(part) for part in (code, status) if part)
+    text = f"{prefix}: {message}" if prefix else f"{type(exc).__name__}: {message}"
+    return text[:300]
+
+
+def _retry_delay(exc: Exception) -> float | None:
+    """Server-suggested delay from a 429 response (google.rpc.RetryInfo), if any."""
+    match = re.search(r"retryDelay'?\"?\s*[:=]\s*'?\"?(\d+(?:\.\d+)?)s", str(getattr(exc, "details", "") or exc))
+    return float(match.group(1)) if match else None
+
+
+def _call_with_retry(call: Callable[[], Generation], attempts: int | None = None) -> Generation:
+    """Retry quota, timeout and server errors with exponential backoff.
+
+    Client errors such as a bad key (403), unknown model (404) or invalid
+    request (400) fail at once because retrying cannot fix them.
+    """
+    total = attempts or MAX_ATTEMPTS
+    delay = 2.0
+    for attempt in range(total):
+        rate_limiter.wait()
         try:
             return call()
         except LLMUnavailable:
             raise
         except Exception as exc:  # network, quota or server errors
-            if attempt == attempts - 1:
-                raise LLMUnavailable(f"The LLM request failed: {type(exc).__name__}") from exc
-            time.sleep(delay)
-            delay *= 2
+            code = getattr(exc, "code", None)
+            retryable = code is None or code in RETRYABLE_CODES
+            if not retryable or attempt == total - 1:
+                raise LLMUnavailable(describe_error(exc)) from exc
+            wait = _retry_delay(exc) or delay
+            time.sleep(min(wait, MAX_BACKOFF_SECONDS) + random.uniform(0, 1))
+            delay = min(delay * 2, MAX_BACKOFF_SECONDS)
     raise LLMUnavailable("The LLM request failed.")  # pragma: no cover
 
 
@@ -212,8 +271,15 @@ def classify_with_llm(
     temperatures = [0.0] + [sample_temperature] * (count - 1)
 
     def run(temperature: float) -> tuple[Generation, LLMVote]:
-        generation = _call_with_retry(lambda: active(prompt, schema, temperature))
-        return generation, parse_vote(generation.text, departments)
+        # One extra attempt if the model returns unusable JSON.
+        for attempt in range(2):
+            generation = _call_with_retry(lambda: active(prompt, schema, temperature))
+            try:
+                return generation, parse_vote(generation.text, departments)
+            except LLMUnavailable:
+                if attempt == 1:
+                    raise
+        raise LLMUnavailable("The LLM returned unusable output.")  # pragma: no cover
 
     with ThreadPoolExecutor(max_workers=count) as pool:
         futures = [pool.submit(run, temperature) for temperature in temperatures]

@@ -50,6 +50,8 @@ python scripts/evaluate_hybrid.py data/ccms-ai-case-study --limit 60    # about 
 python scripts/evaluate_hybrid.py data/ccms-ai-case-study --limit 0     # whole validation split
 ```
 
+Gemini API keys have per-minute and per-day request limits that depend on the tier. The script spaces calls to `--rpm` requests per minute (default 10; set it to your tier's limit) and runs one petition at a time. Quota (429) and server errors are retried with exponential backoff, honouring the server's suggested delay; a bad key, unknown model or invalid request fails at once. Each distinct error is printed once, and `llm_error_counts` in the report lists them. Cases where Gemini failed fall back to logistic regression and are flagged, so the table also shows both pipelines restricted to the cases where Gemini answered. In the app, `CCMS_LLM_RPM` sets the same limit.
+
 The script uses the same group-held-out split as training. It retrains the logistic regression models and builds the retrieval index on the training part only, so a validation petition and its near-duplicate templates can never be retrieved. It writes `artifacts/hybrid-evaluation.json` and a per-case CSV, and prints, for the old and new pipelines:
 
 - party, department and joint accuracy;

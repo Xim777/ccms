@@ -32,6 +32,7 @@ from sklearn.pipeline import Pipeline
 
 from app.services.department_classifier import predict_department
 from app.services.hybrid_pipeline import classify_hybrid
+from app.services.llm_classifier import rate_limiter
 from app.services.party_classifier import predict_party
 from app.services.retrieval import build_index, neighbor_vote
 from app.services.review_policy import decide_review
@@ -138,11 +139,14 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=60, help="validation cases to send to the LLM (0 = all)")
     parser.add_argument("--samples", type=int, default=3, help="LLM runs per petition (1 disables the consistency check)")
     parser.add_argument("--neighbors", type=int, default=5)
-    parser.add_argument("--workers", type=int, default=2, help="petitions processed in parallel")
+    parser.add_argument("--workers", type=int, default=1, help="petitions processed in parallel")
+    parser.add_argument("--rpm", type=float, default=10,
+                        help="maximum Gemini requests per minute (match your API tier; 0 = no limit)")
     parser.add_argument("--no-llm", action="store_true", help="skip the LLM; evaluate the old pipeline and retrieval only")
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts"))
     args = parser.parse_args()
 
+    rate_limiter.set_rpm(args.rpm)
     departments = json.loads(CANONICAL_PATH.read_text(encoding="utf-8"))
     print(f"Reading petitions from {args.dataset} ...")
     records = load_records(args.dataset)
@@ -165,6 +169,11 @@ def main() -> int:
 
     cases = stratified_sample(validation_idx, records, None if args.no_llm else (args.limit or None))
     print(f"Evaluating {len(cases)} validation petitions{' (no LLM)' if args.no_llm else ''} ...")
+    if not args.no_llm:
+        calls = len(cases) * args.samples
+        minutes = calls / args.rpm if args.rpm else 0
+        print(f"About {calls} Gemini calls at up to {args.rpm:g}/min (about {minutes:.0f} min).")
+    seen_errors: set[str] = set()
 
     def evaluate(i: int) -> dict:
         record = records[i]
@@ -205,9 +214,14 @@ def main() -> int:
                         "hybrid_confidence": decision.confidence, "hybrid_flag": decision.needs_review,
                         "hybrid_signals": sorted(decision.signals), "hybrid_reason": decision.reason,
                         "llm_tokens": outcome.llm.total_tokens if outcome.llm else 0,
+                        "llm_error": outcome.llm_error or "",
+                        "llm_sample_errors": len(outcome.llm.errors) if outcome.llm else 0,
                         "llm_seconds": round(time.perf_counter() - start, 2)})
             row.update({f"hybrid_{key}": value for key, value in
                         correctness(record, decision.party, decision.department).items()})
+            if outcome.llm_error and outcome.llm_error not in seen_errors:
+                seen_errors.add(outcome.llm_error)
+                print(f"  Gemini error on {record.file}: {outcome.llm_error}")
         return row
 
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
@@ -229,11 +243,16 @@ def main() -> int:
     if not args.no_llm:
         llm_rows = [row for row in rows if "llm_unavailable" not in row["hybrid_signals"]]
         report["hybrid_pipeline"] = summarise(rows, "hybrid")
+        if llm_rows:
+            report["old_pipeline_where_llm_answered"] = summarise(llm_rows, "old")
+            report["hybrid_pipeline_where_llm_answered"] = summarise(llm_rows, "hybrid")
         report["hybrid_signals"] = signal_report(rows)
         report["hybrid_accuracy_by_agreement_score"] = agreement_report(rows)
         report["llm"] = {
             "samples_per_petition": args.samples,
             "cases_where_llm_failed": len(rows) - len(llm_rows),
+            "llm_error_counts": dict(Counter(row["llm_error"] for row in rows if row["llm_error"])),
+            "sampled_runs_that_failed": sum(row["llm_sample_errors"] for row in rows),
             "total_tokens": sum(row["llm_tokens"] for row in rows),
             "mean_tokens_per_petition": sum(row["llm_tokens"] for row in rows) / max(len(llm_rows), 1),
             "mean_seconds_per_petition": sum(row["llm_seconds"] for row in rows) / max(len(rows), 1),
@@ -249,11 +268,18 @@ def main() -> int:
         for row in rows:
             writer.writerow({key: (";".join(value) if isinstance(value, list) else value) for key, value in row.items()})
 
-    systems = ["old_pipeline"] + (["hybrid_pipeline"] if not args.no_llm else [])
+    systems = ["old_pipeline"]
+    if not args.no_llm:
+        systems.append("hybrid_pipeline")
+        if "hybrid_pipeline_where_llm_answered" in report:
+            systems += ["old_pipeline_where_llm_answered", "hybrid_pipeline_where_llm_answered"]
     metrics = ["party_accuracy", "department_accuracy_on_state", "joint_accuracy", "flag_rate",
                "auto_accept_precision", "errors", "errors_missed_no_flag", "correct_but_flagged"]
     print()
-    print(f"{'metric':34}" + "".join(f"{name:>18}" for name in systems))
+    headers = {"old_pipeline": "old (all)", "hybrid_pipeline": "hybrid (all)",
+               "old_pipeline_where_llm_answered": "old (LLM ok)",
+               "hybrid_pipeline_where_llm_answered": "hybrid (LLM ok)"}
+    print(f"{'metric':34}" + "".join(f"{headers[name]:>18}" for name in systems))
     for metric in metrics:
         cells = []
         for name in systems:
@@ -263,6 +289,8 @@ def main() -> int:
     print(f"\nRetrieval vote only: {report['retrieval_vote_only']}")
     if not args.no_llm:
         print(f"LLM usage: {report['llm']}")
+        if report["llm"]["cases_where_llm_failed"]:
+            print("Some Gemini calls failed; see llm_error_counts above. Lower --rpm if they are 429 errors.")
     print(f"\nSaved {report_path} and {cases_path}")
     return 0
 
