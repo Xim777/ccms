@@ -6,7 +6,7 @@ Prototype for classifying synthetic Madras High Court petition PDFs into party c
 
 **Engineering milestones M0–M9 are integrated into `main`.** The implementation includes PDF ingestion, text extraction with OCR fallback, party and department classifiers, human-review rules, the officer-facing UI, deployment configuration, and (M9) the optional hybrid retrieval and LLM classifier. M9's final validation on the full held-out split is still to be run and recorded in `docs/m9-validation-results.md`.
 
-Live prototype: https://ccms-d8j5.onrender.com
+Live prototype: [https://ccms-petition-classifier.onrender.com](https://ccms-petition-classifier.onrender.com)
 
 See [MILESTONES.md](MILESTONES.md) for the completed scope and [deployment guide](docs/deployment.md) for runtime and final-submission checks.
 
