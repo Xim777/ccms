@@ -27,3 +27,5 @@ reports/generated/
 artifacts/*
 !artifacts/party_classifier.joblib
 !artifacts/department_classifier.joblib
+# Retrieval index for the optional hybrid mode (synthetic respondent excerpts + labels)
+!artifacts/retrieval_index.joblib

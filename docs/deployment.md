@@ -19,3 +19,19 @@ OCR runs inside the application container. PyMuPDF rasterizes pages in memory; t
 - Record the assignment demonstration within its time limit.
 - Submit the deployed URL, repository, and demonstration link.
 - Keep the service available for the required evaluation window.
+
+## Hybrid LLM mode on Render (optional)
+
+The hybrid mode stays off until `CCMS_CLASSIFIER=hybrid` is set, so merging this code does not change the live site.
+
+1. Build the retrieval index locally: `python scripts/build_retrieval_index.py data/ccms-ai-case-study`.
+2. Commit `artifacts/retrieval_index.joblib` (the `.gitignore` allows this one file). Render cannot build it because the dataset is not in the repository.
+3. Merge to `main`. Render redeploys with `google-genai` installed and the old pipeline still active.
+4. In the Render dashboard, open the service, then **Environment**, and add:
+   - `GEMINI_API_KEY`: your key, as a secret. Never put it in `render.yaml` or the repository.
+   - `CCMS_CLASSIFIER` = `hybrid`
+   - `CCMS_LLM_RPM`: your Gemini tier's requests-per-minute limit
+   - `CCMS_LLM_SAMPLES` = `3` (or `1` to cut Gemini usage to a third and drop the consistency check)
+5. Save. Render redeploys with the hybrid mode. To roll back, delete `CCMS_CLASSIFIER` or set it to `lr`.
+
+The site is public, so every upload spends your Gemini quota. Set a budget or quota cap in Google Cloud. If Gemini fails or the quota runs out, the app returns the logistic regression result with the review flag set.
