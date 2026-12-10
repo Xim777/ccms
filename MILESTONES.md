@@ -1,6 +1,6 @@
 # Project Milestones — Final Status
 
-**Project engineering scope: complete.** M0–M8 have been implemented and integrated into `main`. There is no active milestone branch. Final external submission steps (recording/submitting the demonstration and confirming hosting availability for the required period) are administrative deliverables, not unfinished engineering milestones.
+**Project engineering scope: M0–M9 integrated.** M0–M8 are complete. M9 (optional hybrid retrieval and LLM classifier) is merged into `main` and off by default; its final validation on the full held-out split is still open. Final external submission steps (recording/submitting the demonstration and confirming hosting availability for the required period) are administrative deliverables, not unfinished engineering milestones.
 
 ## Milestone summary
 
@@ -15,6 +15,7 @@
 | M6 | Officer UI and API integration | Complete |
 | M7 | Deployment configuration and live prototype | Complete |
 | M8 | OCR fallback and scanned-document handling | Complete |
+| M9 | Hybrid retrieval + Gemini classifier with agreement-based review | Merged; final validation open |
 
 ## M0 — Repository and application scaffold — COMPLETE
 - [x] Repository structure, local run instructions, application startup, health endpoint, upload page, and baseline tests.
@@ -67,8 +68,20 @@
 - [x] Add regression coverage for native extraction, OCR fallback, and OCR failure.
 - [x] Integrate the OCR implementation and API-contract correction into `main`.
 
+## M9 — Hybrid retrieval and LLM classifier — MERGED, VALIDATION OPEN
+- [x] Retrieval index over labelled petitions' respondent sections (`scripts/build_retrieval_index.py`, committed `artifacts/retrieval_index.joblib`).
+- [x] Gemini classification with enum-constrained structured output, delimited untrusted text, and three runs per petition for a consistency check.
+- [x] Review flag computed in code from independent signals: Gemini self-flag and run consistency, verbatim evidence check, logistic regression and retrieved-neighbour agreement, unfamiliar petitions, weak respondent evidence.
+- [x] Fallback to logistic regression with a review flag when Gemini fails; rate limiting and retries for quota errors.
+- [x] Off by default behind `CCMS_CLASSIFIER=hybrid`; the six-field API contract is unchanged.
+- [x] Evaluation script comparing both pipelines on the group holdout. Preliminary result on 60 petitions: flagged for review 58% to 22%, unflagged errors 1 to 0, accuracy of auto-accepted answers 96% to 100% (47 of 47).
+- [x] Prompt rule for mixed respondents (first-named respondent decides the party), from labelled case B91-0001.
+- [ ] Run the full held-out split (`--limit 0 --markdown docs/m9-validation-results.md`) and commit the results.
+- [ ] Prune or tune review signals that flag correct answers without catching errors.
+
 ## Final operating notes
 - Use only synthetic assignment documents with this prototype.
-- Confidence is not calibrated probability; the model is not a legal decision-maker.
+- Confidence is not a calibrated probability in either mode; neither pipeline is a legal decision-maker.
+- Hybrid mode sends petition text to the Gemini API: synthetic documents only.
 - Respondent evidence is heuristic, and OCR output must be checked against the source PDF.
 - Render must build the repository Dockerfile (Docker runtime), not its native Python runtime, to include the Tesseract OS package.

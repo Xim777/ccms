@@ -1,6 +1,6 @@
 # Milestone Branch Workflow
 
-The planned engineering milestones M0–M8 are complete and integrated into `main`. No milestone is currently active.
+Milestones M0–M9 are integrated into `main`. The only open work is M9's final validation (see [MILESTONES.md](../MILESTONES.md)). `main` is deployed by Render on every push, so merge only finished, tested branches.
 
 For future maintenance or extensions:
 1. Update local `main` and create a focused branch from it.

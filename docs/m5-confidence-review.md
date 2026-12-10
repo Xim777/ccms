@@ -1,5 +1,7 @@
 # M5 — Decision, evidence, confidence and review
 
+This policy applies to the default pipeline. The optional hybrid mode (`CCMS_CLASSIFIER=hybrid`) uses the agreement-based policy in [M9](m9-hybrid-llm.md).
+
 ## API decision policy
 
 The `/api/classify` endpoint combines the M3 party prediction and (for State cases only) the M4 department prediction. Its required JSON fields remain `party`, `department`, `confidence`, `needs_review`, `evidence`, and `reason`.
@@ -15,7 +17,7 @@ The `/api/classify` endpoint combines the M3 party prediction and (for State cas
 
 The evidence field returns page-numbered excerpts located by the M2 respondent heading/role heuristic. The classifier receives extracted petition text; these excerpts are not feature-level explanations. If no excerpt is found, the response states that and the review policy flags the case.
 
-Unreadable or invalid PDFs return 400, PDFs with insufficient extractable text return 422 because OCR is not implemented, and unavailable model artifacts return 503. The service does not guess a party or department in these cases.
+Unreadable or invalid PDFs return 400, PDFs with insufficient extractable text after the M8 OCR fallback return 422, and unavailable model artifacts return 503. The service does not guess a party or department in these cases.
 
 ## Limitations
 
