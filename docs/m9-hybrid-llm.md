@@ -59,6 +59,16 @@ The script uses the same group-held-out split as training. It retrains the logis
 - errors missed by the flag (wrong and not flagged), and correct cases that were flagged;
 - for each hybrid signal, how often it fired, how often it fired on an error, and the flag rate and missed errors if it were removed. Use this to drop signals that add flags without catching errors, and to tune `SIMILARITY_FLOOR` and `NEIGHBOR_MAJORITY_FLOOR`.
 
+## Final validation
+
+Run the whole validation split and write a committable summary:
+
+```bash
+python scripts/evaluate_hybrid.py data/ccms-ai-case-study --limit 0 --rpm 10 --markdown docs/m9-validation-results.md
+```
+
+The summary adds 95% Wilson confidence intervals, an exact McNemar test on joint accuracy, and six acceptance criteria fixed before the run: Gemini answers at least 99% of petitions; joint accuracy is no worse; no more errors slip through unflagged; fewer petitions are flagged; answers that skip review are at least 98% correct; and the 95% lower bound of that accuracy is at least 95%.
+
 ## Limits and data handling
 
 - Synthetic data only. Real petitions must not be sent to an external API without a data-processing agreement that excludes training and keeps processing in India.

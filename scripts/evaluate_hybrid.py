@@ -18,8 +18,11 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import random
+import subprocess
 import time
+from datetime import date
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -133,6 +136,140 @@ def agreement_report(rows: list[dict]) -> dict:
     }
 
 
+def wilson(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson score interval for a proportion."""
+    if n == 0:
+        return (0.0, 0.0)
+    p = successes / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (max(0.0, centre - half), min(1.0, centre + half))
+
+
+def mcnemar_exact(rows: list[dict]) -> dict:
+    """Exact McNemar test on joint correctness: does the hybrid differ from the old pipeline?"""
+    old_only = sum(row["old_joint_ok"] and not row["hybrid_joint_ok"] for row in rows)
+    hybrid_only = sum(row["hybrid_joint_ok"] and not row["old_joint_ok"] for row in rows)
+    n = old_only + hybrid_only
+    if n == 0:
+        p_value = 1.0
+    else:
+        k = min(old_only, hybrid_only)
+        p_value = min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n)
+    return {"old_right_hybrid_wrong": old_only, "hybrid_right_old_wrong": hybrid_only, "p_value": p_value}
+
+
+def acceptance_checks(report: dict) -> list[tuple[str, bool, str]]:
+    """Criteria fixed before the run. All must pass to call the hybrid validated."""
+    old, new, llm = report["old_pipeline"], report["hybrid_pipeline"], report["llm"]
+    cases = report["validation_cases"]
+    answered = 1 - llm["cases_where_llm_failed"] / cases
+    low, _ = wilson(round((new["auto_accept_precision"] or 0) * new["auto_accepted"]), new["auto_accepted"])
+    return [
+        ("Gemini answered at least 99% of petitions", answered >= 0.99, f"{answered:.1%}"),
+        ("Joint accuracy is no worse than the old pipeline", new["joint_accuracy"] >= old["joint_accuracy"],
+         f"{new['joint_accuracy']:.1%} vs {old['joint_accuracy']:.1%}"),
+        ("No more wrong answers slip through unflagged than before", new["errors_missed_no_flag"] <= old["errors_missed_no_flag"],
+         f"{new['errors_missed_no_flag']} vs {old['errors_missed_no_flag']}"),
+        ("Fewer petitions are flagged than before", new["flag_rate"] < old["flag_rate"],
+         f"{new['flag_rate']:.1%} vs {old['flag_rate']:.1%}"),
+        ("Answers that skip review are at least 98% correct", (new["auto_accept_precision"] or 0) >= 0.98,
+         f"{(new['auto_accept_precision'] or 0):.1%}"),
+        ("95% lower bound of that accuracy is at least 95%", low >= 0.95, f"{low:.1%}"),
+    ]
+
+
+def git_commit() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+def write_markdown(path: Path, report: dict, args) -> None:
+    old, new = report["old_pipeline"], report["hybrid_pipeline"]
+
+    def pct(value):
+        return "n/a" if value is None else f"{value:.1%}"
+
+    def ci(row, key, count_key):
+        n = row[count_key]
+        value = row[key]
+        if value is None or not n:
+            return pct(value)
+        low, high = wilson(round(value * n), n)
+        return f"{value:.1%} ({low:.1%} to {high:.1%})"
+
+    lines = [
+        "# Hybrid classifier validation results",
+        "",
+        f"Run on {date.today().isoformat()} at commit `{report['commit']}` with `{report['llm']['model']}`, "
+        f"{report['llm']['samples_per_petition']} LLM runs per petition.",
+        "",
+        f"Data: {report['validation_cases']} petitions from the group-held-out validation split "
+        f"({', '.join(f'{k} {v}' for k, v in sorted(report['validation_party_counts'].items()))}). "
+        "Logistic regression and the retrieval index were rebuilt on the training split only, "
+        "so no validation petition or its near-duplicate template could be retrieved. "
+        "The data is the synthetic case-study dataset.",
+        "",
+        "## Old pipeline compared with the hybrid",
+        "",
+        "Ranges are 95% Wilson confidence intervals.",
+        "",
+        "| Measure | Old pipeline | Hybrid |",
+        "| --- | --- | --- |",
+        f"| Party accuracy | {ci(old, 'party_accuracy', 'cases')} | {ci(new, 'party_accuracy', 'cases')} |",
+        f"| Department accuracy (State) | {pct(old['department_accuracy_on_state'])} | {pct(new['department_accuracy_on_state'])} |",
+        f"| Joint accuracy | {ci(old, 'joint_accuracy', 'cases')} | {ci(new, 'joint_accuracy', 'cases')} |",
+        f"| Flagged for review | {ci(old, 'flag_rate', 'cases')} | {ci(new, 'flag_rate', 'cases')} |",
+        f"| Accuracy of answers that skip review | {ci(old, 'auto_accept_precision', 'auto_accepted')} | {ci(new, 'auto_accept_precision', 'auto_accepted')} |",
+        f"| Wrong answers | {old['errors']} | {new['errors']} |",
+        f"| Wrong answers not flagged | {old['errors_missed_no_flag']} | {new['errors_missed_no_flag']} |",
+        f"| Correct answers flagged anyway | {old['correct_but_flagged']} | {new['correct_but_flagged']} |",
+        "",
+        f"Exact McNemar test on joint accuracy: old right and hybrid wrong in {report['mcnemar']['old_right_hybrid_wrong']} cases, "
+        f"hybrid right and old wrong in {report['mcnemar']['hybrid_right_old_wrong']}; p = {report['mcnemar']['p_value']:.3f}.",
+        "",
+        "## Acceptance criteria",
+        "",
+        "| Criterion | Result | Value |",
+        "| --- | --- | --- |",
+    ]
+    lines += [f"| {name} | {'Pass' if ok else 'Fail'} | {value} |" for name, ok, value in report["acceptance"]]
+    lines += [
+        "",
+        f"**Overall: {'all criteria passed' if report['accepted'] else 'not all criteria passed'}.**",
+        "",
+        "## Review signals",
+        "",
+        "| Signal | Fired | On a wrong answer | Flag rate without it | Missed errors without it |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for name, stats in sorted(report["hybrid_signals"].items(), key=lambda item: -item[1]["fired"]):
+        lines.append(
+            f"| `{name}` | {stats['fired']} | {stats['errors_when_fired']} | "
+            f"{stats['flag_rate_without_it']:.1%} | {stats['missed_errors_without_it']} |"
+        )
+    llm = report["llm"]
+    lines += [
+        "",
+        "## Cost and speed",
+        "",
+        f"- Gemini failures: {llm['cases_where_llm_failed']} of {report['validation_cases']} petitions.",
+        f"- Tokens: {llm['total_tokens']:,} in total, {llm['mean_tokens_per_petition']:,.0f} per petition.",
+        f"- Time: {llm['mean_seconds_per_petition']:.1f} s per petition, including the {args.rpm:g} requests-per-minute throttle.",
+        "",
+        "## Reproduce",
+        "",
+        "```",
+        f"python scripts/evaluate_hybrid.py data/ccms-ai-case-study --limit {args.limit} --samples {args.samples} --rpm {args.rpm:g} --markdown {path}",
+        "```",
+        "",
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("dataset", nargs="?", type=Path, default=Path("data/ccms-ai-case-study"))
@@ -144,6 +281,8 @@ def main() -> int:
                         help="maximum Gemini requests per minute (match your API tier; 0 = no limit)")
     parser.add_argument("--no-llm", action="store_true", help="skip the LLM; evaluate the old pipeline and retrieval only")
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts"))
+    parser.add_argument("--markdown", type=Path,
+                        help="also write a committable results summary, e.g. docs/m9-validation-results.md")
     args = parser.parse_args()
 
     rate_limiter.set_rpm(args.rpm)
@@ -215,6 +354,7 @@ def main() -> int:
                         "hybrid_signals": sorted(decision.signals), "hybrid_reason": decision.reason,
                         "llm_tokens": outcome.llm.total_tokens if outcome.llm else 0,
                         "llm_error": outcome.llm_error or "",
+                        "llm_model": outcome.llm.model if outcome.llm else "",
                         "llm_sample_errors": len(outcome.llm.errors) if outcome.llm else 0,
                         "llm_seconds": round(time.perf_counter() - start, 2)})
             row.update({f"hybrid_{key}": value for key, value in
@@ -249,6 +389,7 @@ def main() -> int:
         report["hybrid_signals"] = signal_report(rows)
         report["hybrid_accuracy_by_agreement_score"] = agreement_report(rows)
         report["llm"] = {
+            "model": next((row["llm_model"] for row in rows if row.get("llm_model")), "unknown"),
             "samples_per_petition": args.samples,
             "cases_where_llm_failed": len(rows) - len(llm_rows),
             "llm_error_counts": dict(Counter(row["llm_error"] for row in rows if row["llm_error"])),
@@ -257,6 +398,12 @@ def main() -> int:
             "mean_tokens_per_petition": sum(row["llm_tokens"] for row in rows) / max(len(llm_rows), 1),
             "mean_seconds_per_petition": sum(row["llm_seconds"] for row in rows) / max(len(rows), 1),
         }
+
+    report["commit"] = git_commit()
+    if not args.no_llm:
+        report["mcnemar"] = mcnemar_exact(rows)
+        report["acceptance"] = acceptance_checks(report)
+        report["accepted"] = all(ok for _, ok, _ in report["acceptance"])
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     report_path = args.output_dir / "hybrid-evaluation.json"
@@ -291,6 +438,14 @@ def main() -> int:
         print(f"LLM usage: {report['llm']}")
         if report["llm"]["cases_where_llm_failed"]:
             print("Some Gemini calls failed; see llm_error_counts above. Lower --rpm if they are 429 errors.")
+    if not args.no_llm:
+        print("\nAcceptance criteria:")
+        for name, ok, value in report["acceptance"]:
+            print(f"  [{'PASS' if ok else 'FAIL'}] {name}: {value}")
+        print(f"McNemar: {report['mcnemar']}")
+        if args.markdown:
+            write_markdown(args.markdown, report, args)
+            print(f"Saved {args.markdown}")
     print(f"\nSaved {report_path} and {cases_path}")
     return 0
 
