@@ -320,3 +320,17 @@ def test_pipeline_reports_llm_error(monkeypatch):
     assert outcome.llm is None
     assert outcome.llm_error == "403 PERMISSION_DENIED: bad key"
     assert outcome.decision.needs_review is True
+
+
+def test_home_page_explains_agreement_score_in_hybrid_mode(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    client = TestClient(main.app)
+    monkeypatch.delenv("CCMS_CLASSIFIER", raising=False)
+    assert "% model score)" in client.get("/").text
+    monkeypatch.setenv("CCMS_CLASSIFIER", "hybrid")
+    page = client.get("/").text
+    assert "% of independent votes agree)" in page
+    assert "calibrated probability" in page

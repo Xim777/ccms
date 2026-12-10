@@ -32,7 +32,7 @@ def health():
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return """<!doctype html>
+    page = """<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -200,6 +200,12 @@ def home():
 </script>
 </body>
 </html>"""
+    if classifier_mode() == "hybrid":
+        page = page.replace("% model score)", "% of independent votes agree)").replace(
+            "Confidence is a model score, not a calibrated probability. The evidence excerpt is a heuristic respondent-section extraction; the model uses the petition text.",
+            "Confidence is the share of independent votes (repeated LLM runs, similar labelled petitions, the logistic regression model) that agree with the result. It is not a calibrated probability. The review flag is set whenever these sources disagree or the LLM's evidence cannot be found in the petition.",
+        )
+    return page
 
 
 async def read_pdf(file: UploadFile) -> bytes:
